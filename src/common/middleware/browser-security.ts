@@ -28,7 +28,7 @@ export function browserSecurity(config: Configuration, crypto: CryptoService) {
         requestId: String(request.id ?? ''),
       });
     const cookies = request.cookies as Record<string, unknown> | undefined;
-    if (cookies?.[config.refreshCookie]) {
+    if (cookies?.[config.refreshCookie] || cookies?.[config.registrationCookie]) {
       const cookie = cookies[config.csrfCookie];
       const header = request.headers['x-csrf-token'];
       if (

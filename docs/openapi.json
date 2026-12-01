@@ -355,7 +355,7 @@
                       ]
                     },
                     "data": {
-                      "$ref": "#/components/schemas/AcceptedResponseDto"
+                      "$ref": "#/components/schemas/RegistrationResponseDto"
                     },
                     "meta": {
                       "type": "object",
@@ -504,7 +504,14 @@
                       ]
                     },
                     "data": {
-                      "$ref": "#/components/schemas/MfaFlowResponseDto"
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/EmailVerifiedResponseDto"
+                        },
+                        {
+                          "$ref": "#/components/schemas/MfaFlowResponseDto"
+                        }
+                      ]
                     },
                     "meta": {
                       "type": "object",
@@ -613,7 +620,7 @@
             }
           }
         },
-        "summary": "Consume an email verification token and begin MFA enrollment. Does not issue a session.",
+        "summary": "Consume an email verification token. New signup links acknowledge verification only; legacy links begin MFA. Never issues a session.",
         "tags": [
           "Authentication"
         ]
@@ -628,7 +635,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/EmailDto"
+                "$ref": "#/components/schemas/ResendVerificationDto"
               }
             }
           }
@@ -653,7 +660,14 @@
                       ]
                     },
                     "data": {
-                      "$ref": "#/components/schemas/AcceptedResponseDto"
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/AcceptedResponseDto"
+                        },
+                        {
+                          "$ref": "#/components/schemas/RegistrationResponseDto"
+                        }
+                      ]
                     },
                     "meta": {
                       "type": "object",
@@ -763,6 +777,319 @@
           }
         },
         "summary": "Request another verification email with a generic eligibility response.",
+        "tags": [
+          "Authentication"
+        ]
+      }
+    },
+    "/api/v1/auth/registration/{flowId}/status": {
+      "get": {
+        "operationId": "AuthController_registrationStatus",
+        "parameters": [
+          {
+            "name": "flowId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/RegistrationStatusResponseDto"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "required": [
+                        "requestId"
+                      ],
+                      "properties": {
+                        "requestId": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR: invalid input or unexpected fields.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication or challenge failed; no account-enumeration details are returned.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit, OTP attempts or resend limit exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "registrationCookie": []
+          }
+        ],
+        "summary": "Check this browser’s signup continuation. Requires its restricted HttpOnly cookie, never an email-only lookup.",
+        "tags": [
+          "Authentication"
+        ]
+      }
+    },
+    "/api/v1/auth/registration/{flowId}/claim": {
+      "post": {
+        "operationId": "AuthController_claimRegistration",
+        "parameters": [
+          {
+            "name": "flowId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/MfaFlowResponseDto"
+                        },
+                        {
+                          "$ref": "#/components/schemas/SignInRequiredResponseDto"
+                        }
+                      ]
+                    },
+                    "meta": {
+                      "type": "object",
+                      "required": [
+                        "requestId"
+                      ],
+                      "properties": {
+                        "requestId": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR: invalid input or unexpected fields.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication or challenge failed; no account-enumeration details are returned.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit, OTP attempts or resend limit exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "registrationCookie": []
+          }
+        ],
+        "summary": "Atomically consume the verified signup continuation. Cookie, Origin and CSRF required; no session until MFA.",
         "tags": [
           "Authentication"
         ]
@@ -5302,10 +5629,15 @@
         "type": "apiKey",
         "in": "cookie",
         "name": "xelen_refresh"
+      },
+      "registrationCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "xelen_registration"
       }
     },
     "schemas": {
-      "AcceptedResponseDto": {
+      "RegistrationResponseDto": {
         "type": "object",
         "properties": {
           "status": {
@@ -5320,11 +5652,22 @@
           "resendAfter": {
             "type": "number",
             "example": 45
+          },
+          "registrationFlowId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Non-secret per-tab selector. Requires the matching HttpOnly signup cookie."
+          },
+          "expiresIn": {
+            "type": "number",
+            "example": 3600
           }
         },
         "required": [
           "status",
-          "message"
+          "message",
+          "registrationFlowId",
+          "expiresIn"
         ]
       },
       "RegisterDto": {
@@ -5352,6 +5695,20 @@
           "password",
           "confirmPassword",
           "email"
+        ]
+      },
+      "EmailVerifiedResponseDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "EMAIL_VERIFIED"
+            ]
+          }
+        },
+        "required": [
+          "status"
         ]
       },
       "MfaFlowResponseDto": {
@@ -5424,17 +5781,87 @@
           "token"
         ]
       },
-      "EmailDto": {
+      "AcceptedResponseDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "REQUEST_ACCEPTED"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "resendAfter": {
+            "type": "number",
+            "example": 45
+          }
+        },
+        "required": [
+          "status",
+          "message"
+        ]
+      },
+      "ResendVerificationDto": {
         "type": "object",
         "properties": {
           "email": {
             "type": "string",
             "example": "merchant@example.com",
             "maxLength": 254
+          },
+          "registrationFlowId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Original-tab signup flow, with its HttpOnly cookie."
           }
         },
         "required": [
           "email"
+        ]
+      },
+      "RegistrationStatusResponseDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "VERIFIED",
+              "CLAIMED",
+              "EXPIRED"
+            ]
+          },
+          "expiresIn": {
+            "type": "number"
+          },
+          "email": {
+            "type": "string",
+            "description": "Originally entered address, disclosed only with valid cookie proof; absent when expired."
+          },
+          "resendAfter": {
+            "type": "number",
+            "description": "Remaining resend cooldown in seconds, restored after page reload."
+          }
+        },
+        "required": [
+          "status",
+          "expiresIn"
+        ]
+      },
+      "SignInRequiredResponseDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "SIGN_IN_REQUIRED"
+            ]
+          }
+        },
+        "required": [
+          "status"
         ]
       },
       "LoginDto": {
@@ -5710,6 +6137,19 @@
         },
         "required": [
           "csrfToken"
+        ]
+      },
+      "EmailDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "example": "merchant@example.com",
+            "maxLength": 254
+          }
+        },
+        "required": [
+          "email"
         ]
       },
       "ResetPasswordDto": {

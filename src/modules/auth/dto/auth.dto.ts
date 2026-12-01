@@ -6,6 +6,7 @@ import {
   IsIn,
   IsOptional,
   IsString,
+  IsUUID,
   Length,
   Matches,
   MaxLength,
@@ -38,6 +39,15 @@ export class LoginDto extends EmailDto {
   @Length(1, 128)
   password!: string;
   @ApiPropertyOptional({ default: false }) @IsOptional() @IsBoolean() remember = false;
+}
+export class ResendVerificationDto extends EmailDto {
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'Original-tab signup flow, with its HttpOnly cookie.',
+  })
+  @IsOptional()
+  @IsUUID('4')
+  registrationFlowId?: string;
 }
 export class PasswordDto {
   @ApiProperty({

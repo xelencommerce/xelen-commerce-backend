@@ -86,6 +86,24 @@ describe('PostgreSQL-backed security and API integration', () => {
     for (let i = 0; i < 30 && (await db.emailOutbox.count()); i++)
       await app.get(EmailOutboxService).dispatchOne();
   }
+  function continuationRequest(path: string, registered: TestResponse) {
+    const cookies = cookiesFrom(registered);
+    const csrf = cookies
+      .find((cookie) => cookie.startsWith('xelen_csrf='))
+      ?.slice('xelen_csrf='.length);
+    return post(path)
+      .set('Cookie', cookies)
+      .set('Origin', origin)
+      .set('X-CSRF-Token', decodeURIComponent(csrf ?? ''));
+  }
+  async function claim(registered: TestResponse) {
+    return continuationRequest(
+      `/auth/registration/${registered.body.data.registrationFlowId}/claim`,
+      registered,
+    )
+      .send({})
+      .expect(200);
+  }
   async function pending(): Promise<Identity> {
     const email = `test-${randomUUID()}@example.test`;
     const response = await post('/auth/register')
@@ -100,9 +118,11 @@ describe('PostgreSQL-backed security and API integration', () => {
     );
     await deliverAll();
     const token = delivery.token(email, 'verify-email');
-    const flow = await post('/auth/verify-email').send({ token }).expect(200);
+    const verified = await post('/auth/verify-email').send({ token }).expect(200);
+    expect(verified.body.data).toEqual({ status: 'EMAIL_VERIFIED' });
+    expect(verified.headers['set-cookie']).toBeUndefined();
+    const flow = await claim(response);
     expect(flow.body.data.status).toBe('MFA_ENROLLMENT_REQUIRED');
-    expect(flow.headers['set-cookie']).toBeUndefined();
     return {
       email,
       id: stored.id,
@@ -184,6 +204,8 @@ describe('PostgreSQL-backed security and API integration', () => {
     process.env.NODE_ENV = 'test';
     process.env.DATABASE_URL = runtime;
     process.env.REDIS_URL = '';
+    // Delivery is driven explicitly below; do not start the real provider's background timer.
+    process.env.EMAIL_PROVIDER = 'disabled';
     process.env.CORS_ORIGINS = origin;
     process.env.DOCS_ENABLED = 'true';
     admin = new pg.Client({ connectionString: migration });
@@ -261,7 +283,13 @@ describe('PostgreSQL-backed security and API integration', () => {
           .send({ email, password, confirmPassword: password })
           .expect(202)
       ).body.data,
-    ).toEqual(registered.body.data);
+    ).toMatchObject({
+      status: registered.body.data.status,
+      message: registered.body.data.message,
+      resendAfter: 45,
+      registrationFlowId: expect.any(String),
+      expiresIn: expect.any(Number),
+    });
     const rejected = await post('/auth/login').send({ email, password }).expect(401);
     expect(
       (await post('/auth/login').send({ email: 'absent@example.test', password }).expect(401)).body
@@ -272,9 +300,9 @@ describe('PostgreSQL-backed security and API integration', () => {
     expect(
       (await db.userToken.findFirstOrThrow({ where: { userId: user.id } })).tokenHash,
     ).not.toBe(token);
-    const flow = await post('/auth/verify-email').send({ token }).expect(200);
-    expect(flow.body.data.status).toBe('MFA_ENROLLMENT_REQUIRED');
-    expect(flow.body.data).not.toHaveProperty('accessToken');
+    const verified = await post('/auth/verify-email').send({ token }).expect(200);
+    expect(verified.body.data).toEqual({ status: 'EMAIL_VERIFIED' });
+    const flow = await claim(registered);
     await post('/auth/verify-email').send({ token }).expect(401);
     await post('/auth/mfa/verify')
       .send({ challengeToken: flow.body.data.challengeToken, code: '123456' })
@@ -608,6 +636,15 @@ describe('PostgreSQL-backed security and API integration', () => {
     await loginTotp(merchantA);
   });
   test('database constraints reject cross-tenant references, invalid role scope and non-normalized emails', async () => {
+    const registration = await db.registrationFlow.findFirstOrThrow({
+      where: { userId: merchantA.id },
+    });
+    await expect(
+      admin.query('UPDATE "UserToken" SET "registrationFlowId"=$1 WHERE "userId"=$2', [
+        registration.id,
+        merchantB.id,
+      ]),
+    ).rejects.toMatchObject({ code: '23503' });
     await expect(
       admin.query(
         'INSERT INTO "BusinessProfile" (id,"tenantId","businessName",industry,"updatedAt") VALUES ($1,$2,$3,$4,now())',
@@ -760,11 +797,14 @@ describe('PostgreSQL-backed security and API integration', () => {
   });
   test('repeated authenticator setup preserves the QR secret and reports remaining challenge lifetime', async () => {
     const email = `setup-${randomUUID()}@example.test`;
-    await post('/auth/register').send({ email, password, confirmPassword: password }).expect(202);
+    const registered = await post('/auth/register')
+      .send({ email, password, confirmPassword: password })
+      .expect(202);
     await deliverAll();
-    const verified = await post('/auth/verify-email')
+    await post('/auth/verify-email')
       .send({ token: delivery.token(email, 'verify-email') })
       .expect(200);
+    const verified = await claim(registered);
     expect(verified.body.data.availableMethods).not.toContain('SMS');
     expect(verified.body.data.unavailableMethods).toContainEqual({
       method: 'SMS',
@@ -802,5 +842,224 @@ describe('PostgreSQL-backed security and API integration', () => {
     } finally {
       values.AUTH_PROXY_SECRET = previous;
     }
+  });
+
+  test('signup continuation requires cookie proof, survives refresh and grants only one MFA handoff', async () => {
+    const email = `continuation-${randomUUID()}@example.test`;
+    const registered = await post('/auth/register')
+      .send({ email, password, confirmPassword: password })
+      .expect(202);
+    const base = `/auth/registration/${registered.body.data.registrationFlowId}`;
+    const cookies = cookiesFrom(registered);
+    const rawCookie = cookies
+      .find((cookie) => cookie.startsWith('xelen_registration='))!
+      .split('=')[1]!;
+    const row = await db.registrationFlow.findUniqueOrThrow({
+      where: { id: registered.body.data.registrationFlowId },
+    });
+    expect(row.cookieHash).not.toBe(rawCookie);
+    expect(row.cookieHash).toBe(crypto.digest('registration-cookie', rawCookie));
+    expect(
+      (registered.headers['set-cookie'] as unknown as string[]).find((value) =>
+        value.startsWith('xelen_registration='),
+      ),
+    ).toMatch(/HttpOnly.*SameSite=Lax/);
+    expect(cookies.some((value) => value.startsWith('xelen_refresh='))).toBe(false);
+    await get('/auth/me').set('Cookie', cookies).expect(401);
+    await get(`${base}/status`).expect(401);
+    await get(`/auth/registration/${randomUUID()}/status`).set('Cookie', cookies).expect(401);
+    await get(`${base}/status`)
+      .set('Cookie', ['xelen_registration=' + 'x'.repeat(43)])
+      .expect(401);
+    const pending = await get(`${base}/status`).set('Cookie', cookies).expect(200);
+    expect(pending.body.data).toMatchObject({ status: 'PENDING', email });
+    await continuationRequest(`${base}/claim`, registered).send({}).expect(409);
+    await post(`${base}/claim`).set('Cookie', cookies).send({}).expect(403);
+    await deliverAll();
+    const verified = await post('/auth/verify-email')
+      .send({ token: delivery.token(email, 'verify-email') })
+      .expect(200);
+    expect(verified.body.data).toEqual({ status: 'EMAIL_VERIFIED' });
+    expect(verified.headers['set-cookie']).toBeUndefined();
+    expect(await db.mfaChallenge.count({ where: { userId: row.userId! } })).toBe(0);
+    // A newly loaded original tab still has the cookie and its non-secret selector.
+    expect((await get(`${base}/status`).set('Cookie', cookies).expect(200)).body.data.status).toBe(
+      'VERIFIED',
+    );
+    const claims = await Promise.all([
+      continuationRequest(`${base}/claim`, registered).send({}),
+      continuationRequest(`${base}/claim`, registered).send({}),
+    ]);
+    expect(claims.map((response) => response.status).sort()).toEqual([200, 409]);
+    const successful = claims.find((response) => response.status === 200)!;
+    expect(successful.body.data.status).toBe('MFA_ENROLLMENT_REQUIRED');
+    expect(successful.body.data.accessToken).toBeUndefined();
+    expect(
+      (successful.headers['set-cookie'] as unknown as string[]).some((cookie) =>
+        cookie.startsWith('xelen_registration=;'),
+      ),
+    ).toBe(true);
+    expect(await db.mfaChallenge.count({ where: { userId: row.userId!, consumedAt: null } })).toBe(
+      1,
+    );
+    await continuationRequest(`${base}/claim`, registered).send({}).expect(409);
+    expect((await get(`${base}/status`).set('Cookie', cookies).expect(200)).body.data.status).toBe(
+      'CLAIMED',
+    );
+  });
+
+  test('duplicate requests are inert and a newer browser signup supersedes the previous account', async () => {
+    const email = `duplicate-flow-${randomUUID()}@example.test`;
+    const original = await post('/auth/register')
+      .send({ email, password, confirmPassword: password })
+      .expect(202);
+    const duplicate = await post('/auth/register')
+      .send({ email, password, confirmPassword: password })
+      .expect(202);
+    expect(Object.keys(original.body.data).sort()).toEqual(Object.keys(duplicate.body.data).sort());
+    const duplicateRow = await db.registrationFlow.findUniqueOrThrow({
+      where: { id: duplicate.body.data.registrationFlowId },
+    });
+    expect(duplicateRow.userId).toBeNull();
+    await db.rateLimitBucket.deleteMany();
+    const inertResend = await continuationRequest('/auth/verify-email/resend', duplicate)
+      .send({ email, registrationFlowId: duplicateRow.id })
+      .expect(202);
+    expect(inertResend.body.data).toMatchObject({
+      status: 'REQUEST_ACCEPTED',
+      registrationFlowId: duplicateRow.id,
+      expiresIn: 3600,
+    });
+    expect(
+      await db.emailOutbox.count({
+        where: { userId: (await db.user.findUniqueOrThrow({ where: { email } })).id },
+      }),
+    ).toBe(1);
+    await deliverAll();
+    await post('/auth/verify-email')
+      .send({ token: delivery.token(email, 'verify-email') })
+      .expect(200);
+    const duplicateBase = `/auth/registration/${duplicateRow.id}`;
+    expect(
+      (await get(`${duplicateBase}/status`).set('Cookie', cookiesFrom(duplicate)).expect(200)).body
+        .data.status,
+    ).toBe('PENDING');
+    await continuationRequest(`${duplicateBase}/claim`, duplicate).send({}).expect(409);
+    await post(`/auth/registration/${original.body.data.registrationFlowId}/claim`)
+      .set('Cookie', cookiesFrom(duplicate))
+      .set('Origin', origin)
+      .set(
+        'X-CSRF-Token',
+        decodeURIComponent(
+          cookiesFrom(duplicate)
+            .find((value) => value.startsWith('xelen_csrf='))!
+            .slice(11),
+        ),
+      )
+      .send({})
+      .expect(401);
+    const next = await continuationRequest('/auth/register', original)
+      .send({ email: `newer-${randomUUID()}@example.test`, password, confirmPassword: password })
+      .expect(202);
+    expect(next.body.data.registrationFlowId).not.toBe(original.body.data.registrationFlowId);
+    expect(
+      (
+        await get(`/auth/registration/${original.body.data.registrationFlowId}/status`)
+          .set('Cookie', cookiesFrom(original))
+          .expect(200)
+      ).body.data.status,
+    ).toBe('EXPIRED');
+    await continuationRequest(
+      `/auth/registration/${original.body.data.registrationFlowId}/claim`,
+      original,
+    )
+      .send({})
+      .expect(410);
+  });
+
+  test('authorized resend renews its continuation, invalidates old links and keeps email-only resend generic', async () => {
+    const email = `flow-resend-${randomUUID()}@example.test`;
+    const registered = await post('/auth/register')
+      .send({ email, password, confirmPassword: password })
+      .expect(202);
+    await deliverAll();
+    const old = delivery.token(email, 'verify-email');
+    const id = registered.body.data.registrationFlowId as string;
+    await db.registrationFlow.update({
+      where: { id },
+      data: { expiresAt: new Date(Date.now() + 60000) },
+    });
+    await db.rateLimitBucket.deleteMany();
+    const renewed = await continuationRequest('/auth/verify-email/resend', registered)
+      .send({ email, registrationFlowId: id })
+      .expect(202);
+    expect(renewed.body.data).toMatchObject({ registrationFlowId: id, expiresIn: 3600 });
+    expect(
+      (await db.registrationFlow.findUniqueOrThrow({ where: { id } })).expiresAt.getTime(),
+    ).toBeGreaterThan(Date.now() + 3500000);
+    await post('/auth/verify-email').send({ token: old }).expect(401);
+    await deliverAll();
+    await post('/auth/verify-email')
+      .send({ token: delivery.token(email, 'verify-email') })
+      .expect(200);
+    await claim(renewed);
+  });
+
+  test('expired continuation cannot verify or claim and legacy email links retain their prior MFA behavior', async () => {
+    const email = `expired-flow-${randomUUID()}@example.test`;
+    const registered = await post('/auth/register')
+      .send({ email, password, confirmPassword: password })
+      .expect(202);
+    await deliverAll();
+    await db.registrationFlow.update({
+      where: { id: registered.body.data.registrationFlowId },
+      data: { expiresAt: new Date(Date.now() - 1000) },
+    });
+    const status = await get(`/auth/registration/${registered.body.data.registrationFlowId}/status`)
+      .set('Cookie', cookiesFrom(registered))
+      .expect(200);
+    expect(status.body.data).toEqual({ status: 'EXPIRED', expiresIn: 0 });
+    await continuationRequest(
+      `/auth/registration/${registered.body.data.registrationFlowId}/claim`,
+      registered,
+    )
+      .send({})
+      .expect(410);
+    await post('/auth/verify-email')
+      .send({ token: delivery.token(email, 'verify-email') })
+      .expect(401);
+    const legacyEmail = `legacy-${randomUUID()}@example.test`;
+    await post('/auth/register')
+      .send({ email: legacyEmail, password, confirmPassword: password })
+      .expect(202);
+    await deliverAll();
+    const legacy = delivery.token(legacyEmail, 'verify-email');
+    await admin.query('UPDATE "UserToken" SET "registrationFlowId"=NULL WHERE "tokenHash"=$1', [
+      crypto.digest('email-verification', legacy),
+    ]);
+    const verified = await post('/auth/verify-email').send({ token: legacy }).expect(200);
+    expect(verified.body.data.status).toBe('MFA_ENROLLMENT_REQUIRED');
+    expect(verified.body.data.challengeToken).toHaveLength(43);
+  });
+  test('password reset cancels pending signup continuations and their issued MFA challenges', async () => {
+    const candidate = await pending();
+    expect(
+      await db.registrationFlow.count({ where: { userId: candidate.id, cancelledAt: null } }),
+    ).toBe(1);
+    await post('/auth/forgot-password').send({ email: candidate.email }).expect(202);
+    await deliverAll();
+    await post('/auth/reset-password')
+      .send({
+        token: delivery.token(candidate.email, 'reset-password'),
+        password,
+        confirmPassword: password,
+      })
+      .expect(200);
+    expect(
+      await db.registrationFlow.count({ where: { userId: candidate.id, cancelledAt: null } }),
+    ).toBe(0);
+    await post('/auth/mfa/totp/setup')
+      .send({ challengeToken: candidate.challengeToken })
+      .expect(401);
   });
 });

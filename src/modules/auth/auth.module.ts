@@ -5,11 +5,12 @@ import { AuthService } from './auth.service.js';
 import { MfaService } from './mfa.service.js';
 import { PasswordService } from './password.service.js';
 import { SessionService } from './session.service.js';
+import { RegistrationFlowService } from './registration-flow.service.js';
 @Global()
 @Module({
   imports: [JwtModule.register({})],
   controllers: [AuthController],
-  providers: [AuthService, MfaService, PasswordService, SessionService],
+  providers: [AuthService, MfaService, PasswordService, SessionService, RegistrationFlowService],
   exports: [SessionService],
 })
 export class AuthModule {}

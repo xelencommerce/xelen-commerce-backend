@@ -48,3 +48,7 @@ Use integer minor units (BigInt represented as decimal strings over JSON) with e
 ## Neon cloud deployment
 
 See [neon.md](neon.md) for the verified staging/production branch registry, restricted SQL-created roles, safe inspection views, TLS spelling for the native migration engine, and opt-in macOS IPv4 migration tooling. Existing migration files remain unchanged; the additive inspection-view migration retains invoker security and RLS. Local xelen_dev and xelen_test remain independent.
+
+## Registration continuation
+
+RegistrationFlow is an authentication-owned table, separate from tenant/business data. It stores a UUID selector, optional User link (null for inert duplicate requests), original requested email, HMAC cookie proof, expiry, verification, claim and cancellation timestamps. Unique cookieHash and `(id,userId)` constraints plus the UserToken composite foreign key prevent binding another user's email token. Indexes cover expiry cleanup and user revocation. Runtime receives CRUD only; role ownership and all forced tenant RLS policies remain unchanged. No dev seed is applied to Neon. Migration is additive; automated suites run only on local xelen_test.

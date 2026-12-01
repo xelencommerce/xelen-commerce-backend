@@ -76,3 +76,17 @@ Production GMV needs approved paid-order recognition time, gross/net treatment, 
 ## Operations
 
 GET `/health/live` is public process liveness; GET `/health/ready` checks PostgreSQL and configured Redis, returning 503 when required infrastructure is unavailable. GET `/operations/metrics` is audited Super Admin/TOTP-only and returns bounded process-lifetime request/error/latency counters, uptime and resident memory. These counters reset per process and do not replace an external metrics system.
+
+## Signup continuation contracts
+
+All paths below follow `/api/v1`; responses retain the normal success/error envelopes and Cache-Control: no-store.
+
+| Endpoint                              | Request / proof                                                                     | Data                                                                                                                                                                                         |
+| ------------------------------------- | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| POST /auth/register                   | Existing email/password/confirmation DTO; Origin/CSRF if browser auth cookies exist | 202: REQUEST_ACCEPTED, message, resendAfter, registrationFlowId (UUID), expiresIn; HttpOnly signup cookie and readable signed CSRF cookie. Duplicate requests are inert with the same shape. |
+| POST /auth/verify-email               | Existing single-use token                                                           | New bound token: EMAIL_VERIFIED only, no challenge or session. Legacy unbound tokens: existing MFA flow response.                                                                            |
+| GET /auth/registration/:flowId/status | Matching signup cookie and UUID                                                     | PENDING, VERIFIED, CLAIMED or EXPIRED; expiresIn; email and resendAfter while unexpired.                                                                                                     |
+| POST /auth/registration/:flowId/claim | Matching signup cookie, allowlisted Origin, signed CSRF cookie/header; empty JSON   | Existing MFA_ENROLLMENT_REQUIRED challenge or SIGN_IN_REQUIRED. Single-use, never retry automatically; clears signup cookie on success.                                                      |
+| POST /auth/verify-email/resend        | Existing email, optional registrationFlowId; matching cookie when ID supplied       | Generic accepted response; owned pending flows also return same ID and renewed one-hour expiry/cookie. No continuation rights are granted by email-only resends.                             |
+
+401 INVALID_REGISTRATION_FLOW rejects mismatched cookie/selector; 409 REGISTRATION_NOT_READY or REGISTRATION_CLAIMED handles pending/replayed claims; 410 REGISTRATION_EXPIRED handles expired/cancelled continuations. No failed claim triggers token refresh. Status is additionally limited to 120/min/IP; claim to 20/min/IP, alongside global limits. Never persist a returned MFA challenge in browser storage or query caches. Swagger documents both new and legacy response variants.

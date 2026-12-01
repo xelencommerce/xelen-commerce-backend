@@ -24,6 +24,33 @@ export class MfaFlowResponseDto {
   })
   unavailableMethods?: { method: 'SMS'; code: 'SMS_UNAVAILABLE' }[];
 }
+export class RegistrationResponseDto extends AcceptedResponseDto {
+  @ApiProperty({
+    format: 'uuid',
+    description: 'Non-secret per-tab selector. Requires the matching HttpOnly signup cookie.',
+  })
+  registrationFlowId!: string;
+  @ApiProperty({ example: 3600 }) expiresIn!: number;
+}
+export class RegistrationStatusResponseDto {
+  @ApiProperty({ enum: ['PENDING', 'VERIFIED', 'CLAIMED', 'EXPIRED'] }) status!: string;
+  @ApiProperty() expiresIn!: number;
+  @ApiPropertyOptional({
+    description:
+      'Originally entered address, disclosed only with valid cookie proof; absent when expired.',
+  })
+  email?: string;
+  @ApiPropertyOptional({
+    description: 'Remaining resend cooldown in seconds, restored after page reload.',
+  })
+  resendAfter?: number;
+}
+export class EmailVerifiedResponseDto {
+  @ApiProperty({ enum: ['EMAIL_VERIFIED'] }) status!: string;
+}
+export class SignInRequiredResponseDto {
+  @ApiProperty({ enum: ['SIGN_IN_REQUIRED'] }) status!: string;
+}
 export class FactorResponseDto {
   @ApiProperty({ enum: ['CODE_REQUIRED', 'CODE_SENT'] }) status!: string;
   @ApiProperty({ enum: ['TOTP', 'SMS', 'RECOVERY'] }) method!: string;

@@ -70,6 +70,7 @@ export function configureApplication(app: INestApplication) {
           'email',
           'password',
           'confirmPassword',
+          'registrationFlowId',
           'remember',
           'token',
           'challengeToken',
@@ -100,6 +101,7 @@ export function configureApplication(app: INestApplication) {
         .setVersion('1.0.0')
         .addBearerAuth()
         .addCookieAuth(config.refreshCookie)
+        .addCookieAuth(config.registrationCookie, undefined, 'registrationCookie')
         .build(),
       { extraModels: [ErrorResponseDto] },
     );

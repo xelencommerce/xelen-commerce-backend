@@ -9,6 +9,7 @@ import request, { type Response } from 'supertest';
 import pg from 'pg';
 import * as OTPAuth from 'otpauth';
 import { AppModule } from '../../src/app.module.js';
+import { Configuration } from '../../src/config/environment.js';
 import { configureApplication } from '../../src/bootstrap.js';
 import { DatabaseService } from '../../src/infrastructure/database/database.service.js';
 import { DeliveryService } from '../../src/infrastructure/email/delivery.service.js';
@@ -58,7 +59,9 @@ async function start() {
 }
 async function register(platform = false): Promise<Identity> {
   const email = `neon-staging-${platform ? 'platform' : 'merchant'}-${runId}@example.test`;
-  await post('/auth/register').send({ email, password, confirmPassword: password }).expect(202);
+  const registered = await post('/auth/register')
+    .send({ email, password, confirmPassword: password })
+    .expect(202);
   const user = await admin.query(
     'SELECT id,status,"emailVerifiedAt" FROM public."User" WHERE email=$1',
     [email],
@@ -79,9 +82,22 @@ async function register(platform = false): Promise<Identity> {
   const message = delivery.messages.find((item) => item.email === email);
   if (!message) throw new Error('Expected isolated fixture delivery; no token is printed.');
   const verified = await post('/auth/verify-email').send({ token: message.token }).expect(200);
-  expect(verified.body.data.status).toBe('MFA_ENROLLMENT_REQUIRED');
-  expect(verified.body.data.accessToken).toBeUndefined();
-  const challengeToken = verified.body.data.challengeToken as string;
+  expect(verified.body.data).toEqual({ status: 'EMAIL_VERIFIED' });
+  const cookies = ((registered.headers['set-cookie'] ?? []) as unknown as string[]).map(
+    (value) => value.split(';')[0]!,
+  );
+  const csrf = cookies.find((value) => /^(?:__Host-)?xelen_csrf=/.test(value))?.split('=')[1] ?? '';
+  const continuation = await post(
+    `/auth/registration/${registered.body.data.registrationFlowId}/claim`,
+  )
+    .set('Cookie', cookies)
+    .set('Origin', app.get(Configuration).corsOrigins[0]!)
+    .set('X-CSRF-Token', decodeURIComponent(csrf))
+    .send({})
+    .expect(200);
+  expect(continuation.body.data.status).toBe('MFA_ENROLLMENT_REQUIRED');
+  expect(continuation.body.data.accessToken).toBeUndefined();
+  const challengeToken = continuation.body.data.challengeToken as string;
   const setup = await post('/auth/mfa/totp/setup').send({ challengeToken }).expect(200);
   const totp = OTPAuth.URI.parse(setup.body.data.otpauthUri) as OTPAuth.TOTP;
   const confirmed: Response = await post('/auth/mfa/totp/confirm')

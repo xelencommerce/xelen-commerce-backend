@@ -1,4 +1,14 @@
-import { Body, Controller, Get, HttpCode, Post, Req, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Post,
+  Req,
+  Res,
+  Param,
+  ParseUUIDPipe,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiCookieAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { Public, CurrentUser } from '../../common/decorators/access.js';
@@ -9,8 +19,10 @@ import type { AuthenticatedUser, RequestContext } from '../../types/auth.js';
 import { AuthService } from './auth.service.js';
 import { SessionService, type AuthenticationResult } from './session.service.js';
 import { MfaService } from './mfa.service.js';
+import { RegistrationFlowService } from './registration-flow.service.js';
 import {
   EmailDto,
+  ResendVerificationDto,
   RegisterDto,
   LoginDto,
   TokenDto,
@@ -34,6 +46,10 @@ import {
   CsrfResponseDto,
   RecoveryResponseDto,
   CurrentUserResponseDto,
+  RegistrationResponseDto,
+  RegistrationStatusResponseDto,
+  EmailVerifiedResponseDto,
+  SignInRequiredResponseDto,
 } from './dto/auth-response.dto.js';
 const context = (request: Request): RequestContext => ({
   requestId: String(request.id ?? ''),
@@ -55,9 +71,11 @@ export class AuthController {
     private readonly mfa: MfaService,
     private readonly config: Configuration,
     private readonly crypto: CryptoService,
+    private readonly registrations: RegistrationFlowService,
   ) {}
   private complete(result: AuthenticationResult, response: Response) {
     if (result.refresh) {
+      response.clearCookie(this.config.registrationCookie, cookieOptions(this.config));
       response.cookie(this.config.refreshCookie, result.refresh.token, {
         ...cookieOptions(this.config),
         expires: result.refresh.expiresAt,
@@ -79,18 +97,28 @@ export class AuthController {
     summary:
       'Create a pending merchant registration and request email verification. Cannot assign platform roles.',
   })
-  @ApiSuccess(AcceptedResponseDto, 202)
-  register(@Body() body: RegisterDto, @Req() request: Request) {
-    return this.auth.register(body, context(request));
+  @ApiSuccess(RegistrationResponseDto, 202)
+  async register(
+    @Body() body: RegisterDto,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const result = await this.auth.register(
+      body,
+      context(request),
+      this.registrationCookie(request),
+    );
+    this.setRegistrationCookie(response, result.cookie);
+    return result.data;
   }
   @Public()
   @Post('verify-email')
   @HttpCode(200)
   @ApiOperation({
     summary:
-      'Consume an email verification token and begin MFA enrollment. Does not issue a session.',
+      'Consume an email verification token. New signup links acknowledge verification only; legacy links begin MFA. Never issues a session.',
   })
-  @ApiSuccess(MfaFlowResponseDto, 200)
+  @ApiSuccess(EmailVerifiedResponseDto, 200, [MfaFlowResponseDto])
   verifyEmail(@Body() body: TokenDto) {
     return this.auth.verifyEmail(body.token);
   }
@@ -100,9 +128,58 @@ export class AuthController {
   @ApiOperation({
     summary: 'Request another verification email with a generic eligibility response.',
   })
-  @ApiSuccess(AcceptedResponseDto, 202)
-  resendVerification(@Body() body: EmailDto) {
-    return this.auth.resendVerification(body.email);
+  @ApiSuccess(AcceptedResponseDto, 202, [RegistrationResponseDto])
+  async resendVerification(
+    @Body() body: ResendVerificationDto,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const result = await this.auth.resendVerification(
+      body.email,
+      body.registrationFlowId,
+      this.registrationCookie(request),
+    );
+    if ('data' in result) {
+      if ('cookie' in result && result.cookie) this.setRegistrationCookie(response, result.cookie);
+      return result.data;
+    }
+    return result;
+  }
+  @Public()
+  @Get('registration/:flowId/status')
+  @ApiCookieAuth('registrationCookie')
+  @ApiOperation({
+    summary:
+      'Check this browser’s signup continuation. Requires its restricted HttpOnly cookie, never an email-only lookup.',
+  })
+  @ApiSuccess(RegistrationStatusResponseDto)
+  registrationStatus(
+    @Param('flowId', new ParseUUIDPipe({ version: '4' })) flowId: string,
+    @Req() request: Request,
+  ) {
+    return this.registrations.status(flowId, this.registrationCookie(request), context(request).ip);
+  }
+  @Public()
+  @Post('registration/:flowId/claim')
+  @ApiCookieAuth('registrationCookie')
+  @HttpCode(200)
+  @ApiOperation({
+    summary:
+      'Atomically consume the verified signup continuation. Cookie, Origin and CSRF required; no session until MFA.',
+  })
+  @ApiSuccess(MfaFlowResponseDto, 200, [SignInRequiredResponseDto])
+  async claimRegistration(
+    @Param('flowId', new ParseUUIDPipe({ version: '4' })) flowId: string,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const result = await this.registrations.claim(
+      flowId,
+      this.registrationCookie(request),
+      context(request).ip,
+    );
+    response.clearCookie(this.config.registrationCookie, cookieOptions(this.config));
+    return result;
   }
   @Public()
   @Post('login')
@@ -269,9 +346,12 @@ export class AuthController {
   @ApiSuccess(StatusResponseDto, 200)
   async logout(
     @CurrentUser() user: AuthenticatedUser,
+    @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ) {
     await this.sessions.logout(user);
+    await this.registrations.cancelCookie(this.registrationCookie(request));
+    response.clearCookie(this.config.registrationCookie, cookieOptions(this.config));
     this.clear(response);
     return { status: 'SIGNED_OUT' };
   }
@@ -282,9 +362,12 @@ export class AuthController {
   @ApiSuccess(StatusResponseDto, 200)
   async logoutAll(
     @CurrentUser() user: AuthenticatedUser,
+    @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ) {
     await this.sessions.logout(user, true);
+    await this.registrations.cancelCookie(this.registrationCookie(request));
+    response.clearCookie(this.config.registrationCookie, cookieOptions(this.config));
     this.clear(response);
     return { status: 'SIGNED_OUT' };
   }
@@ -309,6 +392,7 @@ export class AuthController {
   async reset(@Body() body: ResetPasswordDto, @Res({ passthrough: true }) response: Response) {
     const result = await this.auth.resetPassword(body);
     this.clear(response);
+    response.clearCookie(this.config.registrationCookie, cookieOptions(this.config));
     return result;
   }
   @ApiBearerAuth()
@@ -324,6 +408,22 @@ export class AuthController {
   private clear(response: Response) {
     response.clearCookie(this.config.refreshCookie, cookieOptions(this.config));
     response.clearCookie(this.config.csrfCookie, {
+      ...cookieOptions(this.config),
+      httpOnly: false,
+    });
+  }
+  private registrationCookie(request: Request): string | undefined {
+    const value = (request.cookies as Record<string, unknown> | undefined)?.[
+      this.config.registrationCookie
+    ];
+    return typeof value === 'string' ? value : undefined;
+  }
+  private setRegistrationCookie(response: Response, cookie: { token: string; expiresAt: Date }) {
+    response.cookie(this.config.registrationCookie, cookie.token, {
+      ...cookieOptions(this.config),
+      expires: cookie.expiresAt,
+    });
+    response.cookie(this.config.csrfCookie, this.crypto.csrf(), {
       ...cookieOptions(this.config),
       httpOnly: false,
     });

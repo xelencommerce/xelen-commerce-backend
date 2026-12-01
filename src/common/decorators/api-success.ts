@@ -1,8 +1,8 @@
 import { applyDecorators, type Type } from '@nestjs/common';
 import { ApiExtraModels, ApiResponse, getSchemaPath } from '@nestjs/swagger';
-export const ApiSuccess = (model: Type, status = 200) =>
+export const ApiSuccess = (model: Type, status = 200, alternatives: Type[] = []) =>
   applyDecorators(
-    ApiExtraModels(model),
+    ApiExtraModels(model, ...alternatives),
     ApiResponse({
       status,
       schema: {
@@ -10,7 +10,9 @@ export const ApiSuccess = (model: Type, status = 200) =>
         required: ['success', 'data', 'meta'],
         properties: {
           success: { type: 'boolean', enum: [true] },
-          data: { $ref: getSchemaPath(model) },
+          data: alternatives.length
+            ? { oneOf: [model, ...alternatives].map((value) => ({ $ref: getSchemaPath(value) })) }
+            : { $ref: getSchemaPath(model) },
           meta: {
             type: 'object',
             required: ['requestId'],

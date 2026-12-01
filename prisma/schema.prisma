@@ -50,24 +50,25 @@ enum TokenPurpose {
 }
 
 model User {
-  id              String               @id @default(uuid()) @db.Uuid
-  email           String               @unique @db.VarChar(254)
-  passwordHash    String
-  status          UserStatus           @default(PENDING)
-  emailVerifiedAt DateTime?            @db.Timestamptz(3)
-  failedLogins    Int                  @default(0)
-  lockedUntil     DateTime?            @db.Timestamptz(3)
-  createdAt       DateTime             @default(now()) @db.Timestamptz(3)
-  updatedAt       DateTime             @updatedAt @db.Timestamptz(3)
-  memberships     MerchantMembership[]
-  platformRoles   UserRole[]
-  sessions        Session[]
-  methods         MfaMethod[]
-  challenges      MfaChallenge[]
-  recoveryCodes   RecoveryCode[]
-  tokens          UserToken[]
-  audits          AuditLog[]
-  emailOutbox     EmailOutbox[]
+  id                String               @id @default(uuid()) @db.Uuid
+  email             String               @unique @db.VarChar(254)
+  passwordHash      String
+  status            UserStatus           @default(PENDING)
+  emailVerifiedAt   DateTime?            @db.Timestamptz(3)
+  failedLogins      Int                  @default(0)
+  lockedUntil       DateTime?            @db.Timestamptz(3)
+  createdAt         DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime             @updatedAt @db.Timestamptz(3)
+  memberships       MerchantMembership[]
+  platformRoles     UserRole[]
+  sessions          Session[]
+  methods           MfaMethod[]
+  challenges        MfaChallenge[]
+  recoveryCodes     RecoveryCode[]
+  tokens            UserToken[]
+  audits            AuditLog[]
+  emailOutbox       EmailOutbox[]
+  registrationFlows RegistrationFlow[]
 }
 
 model Merchant {
@@ -236,19 +237,43 @@ model RecoveryCode {
 }
 
 model UserToken {
-  id        String       @id @default(uuid()) @db.Uuid
-  userId    String       @db.Uuid
-  sessionId String?      @db.Uuid
-  purpose   TokenPurpose
-  tokenHash String       @unique @db.VarChar(64)
-  expiresAt DateTime     @db.Timestamptz(3)
-  usedAt    DateTime?    @db.Timestamptz(3)
-  createdAt DateTime     @default(now()) @db.Timestamptz(3)
-  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  session   Session?     @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  id                 String            @id @default(uuid()) @db.Uuid
+  userId             String            @db.Uuid
+  sessionId          String?           @db.Uuid
+  registrationFlowId String?           @db.Uuid
+  purpose            TokenPurpose
+  tokenHash          String            @unique @db.VarChar(64)
+  expiresAt          DateTime          @db.Timestamptz(3)
+  usedAt             DateTime?         @db.Timestamptz(3)
+  createdAt          DateTime          @default(now()) @db.Timestamptz(3)
+  user               User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session            Session?          @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  registrationFlow   RegistrationFlow? @relation(fields: [registrationFlowId, userId], references: [id, userId], onDelete: Cascade)
 
   @@index([userId, purpose])
   @@index([sessionId])
+  @@index([expiresAt])
+  @@index([registrationFlowId, userId])
+}
+
+// Restricted, single-use signup continuation. This is not an authenticated session.
+// Null userId represents an indistinguishable, inert duplicate-registration request.
+model RegistrationFlow {
+  id             String      @id @default(uuid()) @db.Uuid
+  userId         String?     @db.Uuid
+  requestedEmail String      @db.VarChar(254)
+  cookieHash     String      @unique @db.VarChar(64)
+  expiresAt      DateTime    @db.Timestamptz(3)
+  verifiedAt     DateTime?   @db.Timestamptz(3)
+  claimedAt      DateTime?   @db.Timestamptz(3)
+  cancelledAt    DateTime?   @db.Timestamptz(3)
+  createdAt      DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime    @updatedAt @db.Timestamptz(3)
+  user           User?       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokens         UserToken[]
+
+  @@unique([id, userId])
+  @@index([userId, expiresAt])
   @@index([expiresAt])
 }
 

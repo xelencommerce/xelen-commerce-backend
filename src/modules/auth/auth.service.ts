@@ -7,7 +7,12 @@ import { DeliveryService } from '../../infrastructure/email/delivery.service.js'
 import { EmailOutboxService } from '../../infrastructure/email/email-outbox.service.js';
 import { PasswordService } from './password.service.js';
 import { MfaService } from './mfa.service.js';
-import { invalidCredentials, invalidChallenge } from '../../common/exceptions/api-error.js';
+import { RegistrationFlowService } from './registration-flow.service.js';
+import {
+  ApiError,
+  invalidCredentials,
+  invalidChallenge,
+} from '../../common/exceptions/api-error.js';
 import type { RegisterDto, LoginDto, ResetPasswordDto } from './dto/auth.dto.js';
 import type { AuthenticatedUser, RequestContext } from '../../types/auth.js';
 const accepted = {
@@ -25,26 +30,40 @@ export class AuthService {
     private readonly delivery: DeliveryService,
     private readonly limiter: RateLimiter,
     private readonly emails: EmailOutboxService,
+    private readonly registrations: RegistrationFlowService,
   ) {}
-  async register(input: RegisterDto, context: RequestContext) {
+  async register(input: RegisterDto, context: RequestContext, previousCookie?: string) {
     await this.limiter.hit('registration-ip', context.ip, 5, 3600);
     this.delivery.requireEmail();
     await this.limiter.hit('verification-cooldown', input.email, 1, 45, false);
     const passwordHash = await this.passwords.hash(input.password);
     const existing = await this.db.user.findUnique({ where: { email: input.email } });
-    if (existing) return accepted;
+    const inert = async () => {
+      const result = await this.db.$transaction((tx) =>
+        this.registrations.create(tx, input.email, null, previousCookie),
+      );
+      return this.registrationResult(result);
+    };
+    if (existing) return inert();
     const userId = randomUUID();
     const tenantId = randomUUID();
     const raw = this.crypto.token();
     try {
-      await this.db.tenant(userId, tenantId, async (tx) => {
+      const result = await this.db.tenant(userId, tenantId, async (tx) => {
         const role = await tx.role.findUniqueOrThrow({ where: { name: 'MERCHANT_ADMIN' } });
         await tx.user.create({ data: { id: userId, email: input.email, passwordHash } });
         await tx.merchant.create({ data: { id: tenantId } });
         await tx.merchantMembership.create({ data: { tenantId, userId, roleId: role.id } });
+        const continuation = await this.registrations.create(
+          tx,
+          input.email,
+          userId,
+          previousCookie,
+        );
         await tx.userToken.create({
           data: {
             userId,
+            registrationFlowId: continuation.flow.id,
             purpose: 'EMAIL_VERIFICATION',
             tokenHash: this.crypto.digest('email-verification', raw),
             expiresAt: new Date(Date.now() + 60 * 60 * 1000),
@@ -67,22 +86,82 @@ export class AuthService {
           raw,
           new Date(Date.now() + 3600000),
         );
+        return continuation;
       });
+      return this.registrationResult(result);
     } catch (error) {
       if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002')
-        return accepted;
+        return inert();
       throw error;
     }
-    return accepted;
   }
-  async resendVerification(email: string) {
+  private registrationResult(result: Awaited<ReturnType<RegistrationFlowService['create']>>) {
+    return {
+      data: {
+        ...accepted,
+        registrationFlowId: result.flow.id,
+        expiresIn: Math.max(0, Math.floor((result.flow.expiresAt.getTime() - Date.now()) / 1000)),
+      },
+      cookie: result.cookie,
+    };
+  }
+  async resendVerification(email: string, flowId?: string, cookie?: string) {
     await this.limiter.hit('verification-cooldown', email, 1, 45);
     await this.limiter.hit('verification-email', email, 3, 3600);
     this.delivery.requireEmail();
+    const proof = flowId ? await this.registrations.owned(flowId, cookie) : undefined;
+    if (
+      proof &&
+      (proof.requestedEmail !== email ||
+        proof.cancelledAt ||
+        proof.claimedAt ||
+        proof.expiresAt <= new Date())
+    )
+      throw new ApiError(410, 'REGISTRATION_EXPIRED', 'Restart signup or sign in to continue.');
     const user = await this.db.user.findUnique({ where: { email } });
+    if (proof && !proof.userId && cookie) {
+      const expiresAt = new Date(Date.now() + 3600000);
+      const renewed = await this.db.registrationFlow.updateMany({
+        where: {
+          id: proof.id,
+          userId: null,
+          cancelledAt: null,
+          claimedAt: null,
+          expiresAt: { gt: new Date() },
+        },
+        data: { expiresAt },
+      });
+      if (!renewed.count)
+        throw new ApiError(410, 'REGISTRATION_EXPIRED', 'Restart signup or sign in to continue.');
+      // Renew the inert browser flow identically, without acquiring rights or sending email.
+      return {
+        data: { ...accepted, registrationFlowId: proof.id, expiresIn: 3600 },
+        cookie: { token: cookie, expiresAt },
+      };
+    }
+    if (proof && proof.userId !== user?.id)
+      throw new ApiError(
+        401,
+        'INVALID_REGISTRATION_FLOW',
+        'Restart signup or sign in to continue.',
+      );
     if (!user || user.emailVerifiedAt || user.status === 'SUSPENDED') return accepted;
     const raw = this.crypto.token();
     await this.db.auth(user.id, async (tx) => {
+      if (proof) {
+        const extended = await tx.registrationFlow.updateMany({
+          where: {
+            id: proof.id,
+            userId: user.id,
+            cancelledAt: null,
+            claimedAt: null,
+            expiresAt: { gt: new Date() },
+          },
+          data: { expiresAt: new Date(Date.now() + 3600000) },
+        });
+        if (!extended.count)
+          throw new ApiError(410, 'REGISTRATION_EXPIRED', 'Restart signup or sign in to continue.');
+      }
       await tx.userToken.updateMany({
         where: { userId: user.id, purpose: 'EMAIL_VERIFICATION', usedAt: null },
         data: { usedAt: new Date() },
@@ -90,6 +169,7 @@ export class AuthService {
       await tx.userToken.create({
         data: {
           userId: user.id,
+          ...(proof ? { registrationFlowId: proof.id } : {}),
           purpose: 'EMAIL_VERIFICATION',
           tokenHash: this.crypto.digest('email-verification', raw),
           expiresAt: new Date(Date.now() + 3600000),
@@ -104,6 +184,11 @@ export class AuthService {
         new Date(Date.now() + 3600000),
       );
     });
+    if (proof && cookie)
+      return {
+        data: { ...accepted, registrationFlowId: proof.id, expiresIn: 3600 },
+        cookie: { token: cookie, expiresAt: new Date(Date.now() + 3600000) },
+      };
     return accepted;
   }
   async verifyEmail(raw: string) {
@@ -119,9 +204,24 @@ export class AuthService {
       if (!consumed.count) return null;
       const user = await tx.user.findUniqueOrThrow({ where: { id: token.userId } });
       if (user.status === 'SUSPENDED') return null;
+      if (token.registrationFlowId) {
+        const marked = await tx.registrationFlow.updateMany({
+          where: {
+            id: token.registrationFlowId,
+            userId: user.id,
+            claimedAt: null,
+            cancelledAt: null,
+            expiresAt: { gt: new Date() },
+          },
+          data: { verifiedAt: new Date() },
+        });
+        if (!marked.count) return null;
+      }
       await tx.user.update({ where: { id: user.id }, data: { emailVerifiedAt: new Date() } });
       await tx.auditLog.create({ data: { actorId: user.id, action: 'EMAIL_VERIFIED' } });
-      return this.mfa.issue(tx, user.id, 'REGISTRATION', false);
+      return token.registrationFlowId
+        ? { status: 'EMAIL_VERIFIED' as const }
+        : this.mfa.issue(tx, user.id, 'REGISTRATION', false);
     });
     if (!result) throw invalidChallenge();
     return result;
@@ -249,6 +349,10 @@ export class AuthService {
       await tx.mfaChallenge.updateMany({
         where: { userId: token.userId, consumedAt: null },
         data: { consumedAt: new Date() },
+      });
+      await tx.registrationFlow.updateMany({
+        where: { userId: token.userId, cancelledAt: null },
+        data: { cancelledAt: new Date() },
       });
       await tx.userToken.updateMany({
         where: { userId: token.userId, usedAt: null },

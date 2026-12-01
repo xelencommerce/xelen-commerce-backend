@@ -177,6 +177,10 @@ export class SessionService {
       where: { id: userId },
       data: { status: 'ACTIVE', failedLogins: 0, lockedUntil: null },
     });
+    await tx.registrationFlow.updateMany({
+      where: { userId, cancelledAt: null },
+      data: { cancelledAt: new Date() },
+    });
     await tx.auditLog.create({
       data: {
         actorId: userId,
@@ -258,6 +262,10 @@ export class SessionService {
   }
   async logout(principal: AuthenticatedUser, all = false): Promise<void> {
     await this.db.auth(principal.userId, async (tx) => {
+      await tx.registrationFlow.updateMany({
+        where: { userId: principal.userId, cancelledAt: null },
+        data: { cancelledAt: new Date() },
+      });
       await tx.session.updateMany({
         where: {
           userId: principal.userId,

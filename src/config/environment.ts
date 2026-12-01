@@ -181,4 +181,7 @@ export class Configuration {
   get csrfCookie(): string {
     return this.secureCookies ? '__Host-xelen_csrf' : 'xelen_csrf';
   }
+  get registrationCookie(): string {
+    return this.secureCookies ? '__Host-xelen_registration' : 'xelen_registration';
+  }
 }

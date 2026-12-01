@@ -1,7 +1,7 @@
 /** Isolated browser-test fixture server. Never imported by application or production entry points. */
 import 'reflect-metadata';
 import 'dotenv/config';
-import { Controller, Get, Query } from '@nestjs/common';
+import { Controller, Get, Post, Query } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { DatabaseService } from '../src/infrastructure/database/database.service.js';
 import { AppModule } from '../src/app.module.js';
@@ -46,7 +46,16 @@ const fixtureDelivery = {
 };
 @Controller('__test')
 class TestInbox {
-  constructor(private readonly outbox: EmailOutboxService) {}
+  constructor(
+    private readonly outbox: EmailOutboxService,
+    private readonly db: DatabaseService,
+  ) {}
+  @Public()
+  @Post('reset-limits')
+  async resetLimits() {
+    await this.db.rateLimitBucket.deleteMany();
+    return { status: 'RESET' };
+  }
   @Public()
   @Get('inbox')
   async get(@Query('email') email: string) {
