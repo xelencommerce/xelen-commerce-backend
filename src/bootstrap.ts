@@ -1,5 +1,7 @@
 import 'reflect-metadata';
 import { ValidationPipe, type INestApplication } from '@nestjs/common';
+import { ApiError } from './common/exceptions/api-error.js';
+import { isIP } from 'node:net';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
@@ -21,6 +23,16 @@ export function configureApplication(app: INestApplication) {
   app.useLogger(app.get(Logger));
   const metrics = app.get(OperationalMetrics);
   app.use((request: Request, response: Response, next: NextFunction) => {
+    const proxyKey = request.headers['x-xelen-proxy-key'];
+    const proxyIp = request.headers['x-xelen-client-ip'];
+    if (
+      env.AUTH_PROXY_SECRET &&
+      typeof proxyKey === 'string' &&
+      app.get(CryptoService).equal(proxyKey, env.AUTH_PROXY_SECRET) &&
+      typeof proxyIp === 'string' &&
+      isIP(proxyIp)
+    )
+      Object.defineProperty(request, 'ip', { value: proxyIp, configurable: true });
     const incoming = request.headers['x-request-id'];
     request.id =
       typeof incoming === 'string' && /^[a-zA-Z0-9_-]{1,80}$/.test(incoming)
@@ -40,6 +52,7 @@ export function configureApplication(app: INestApplication) {
     credentials: true,
     methods: ['GET', 'POST', 'PATCH', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-CSRF-Token', 'X-Request-Id'],
+    exposedHeaders: ['Retry-After', 'X-Request-Id'],
   });
   app.use(cookieParser());
   app.use(browserSecurity(config, app.get(CryptoService)));
@@ -52,6 +65,25 @@ export function configureApplication(app: INestApplication) {
       forbidNonWhitelisted: true,
       forbidUnknownValues: true,
       validationError: { target: false, value: false },
+      exceptionFactory: (errors) => {
+        const permitted = new Set([
+          'email',
+          'password',
+          'confirmPassword',
+          'remember',
+          'token',
+          'challengeToken',
+          'code',
+          'method',
+          'phone',
+        ]);
+        const fields: Record<string, string[]> = {};
+        for (const error of errors)
+          if (permitted.has(error.property)) fields[error.property] = ['Please check this field.'];
+        return new ApiError(400, 'VALIDATION_ERROR', 'The request contains invalid data.', {
+          fields,
+        });
+      },
     }),
   );
   app.useGlobalInterceptors(new ResponseInterceptor());

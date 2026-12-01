@@ -23,6 +23,8 @@ describe('Security primitives', () => {
       { NODE_ENV: 'production' },
       { MFA_ENCRYPTION_KEY: 'bad' },
       { COOKIE_SAME_SITE: 'none' },
+      { DATABASE_URL: 'postgresql://xelen_app:local@cloud.example.test/neondb' },
+      { DATABASE_ENVIRONMENT: 'staging' },
     ])
       expect(() => parseEnvironment({ ...valid, ...patch })).toThrow('Invalid environment');
   });
@@ -30,6 +32,7 @@ describe('Security primitives', () => {
     const values = {
       ...environment(),
       NODE_ENV: 'production',
+      DATABASE_ENVIRONMENT: 'production',
       DATABASE_URL: 'postgresql://xelen_app:local@db.example.test/xelen?sslmode=verify-full',
       FRONTEND_URL: 'https://app.example.test',
       CORS_ORIGINS: 'https://app.example.test',

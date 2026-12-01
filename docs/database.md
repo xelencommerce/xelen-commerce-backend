@@ -44,3 +44,7 @@ Platform reads require the verified SUPER_ADMIN database role, explicit permissi
 Future entity groups: Product/ProductVariant/Inventory; Customer/Order/OrderItem; Payment/Transaction/Refund/Return; Settlement/Dispute; Subscription/Plan/Invoice; SupportTicket/Notification. Merchant-owned records require tenantId, indexes prefixed by tenant for expected queries and tenant-composite relationships. Payment webhook records need provider event uniqueness, signature verification, replay protection and transactional idempotency before processing.
 
 Use integer minor units (BigInt represented as decimal strings over JSON) with explicit ISO currency, or reviewed PostgreSQL decimal precision. Never use floating-point money, assume all currencies have two decimal places, silently aggregate currencies, or store raw card details. No financial tables or payment-provider assumptions are introduced here. Audit retention, personal-data deletion, backup/PITR and production role provisioning require operational policy before deployment.
+
+## Neon cloud deployment
+
+See [neon.md](neon.md) for the verified staging/production branch registry, restricted SQL-created roles, safe inspection views, TLS spelling for the native migration engine, and opt-in macOS IPv4 migration tooling. Existing migration files remain unchanged; the additive inspection-view migration retains invoker security and RLS. Local xelen_dev and xelen_test remain independent.

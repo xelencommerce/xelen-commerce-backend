@@ -33,3 +33,7 @@ CI runs npm ci, isolated PostgreSQL role/database setup, migrations, typecheck, 
 The Dockerfile has separate tooling/runtime targets, omits dev dependencies from runtime and uses the node user. Compose is local-only with loopback host ports, persistent PostgreSQL volume and Mailpit. Docker was not available on the current computer, so container execution/image builds remain to be verified in Docker/CI. The application and both migrations were tested against native PostgreSQL instead.
 
 Before production: configure/review SMTP and optional SMS, domain/TLS/CORS/CSRF behavior, protected operator provisioning, secret/key rotation, durable backups/PITR with restore drills, RLS grants under managed pooling, abuse controls/alerts, load tests and independent security review. Set provider spending limits and SMS anti-fraud policy before enabling SMS. No cloud resources were provisioned. No regulatory compliance certification is claimed.
+
+## Neon integration
+
+The database is now configured on separate Neon staging and production branches. Use [neon.md](neon.md) for explicit profile commands, read-only inspection and deployment requirements. DATABASE_ENVIRONMENT identifies local/staging/production; DB_CONNECT_TIMEOUT_MS is bounded and the cloud profiles use 20000. The web role is checked for unsafe direct or reachable role privileges, including neon_superuser, and inherited table ownership. This does not deploy the NestJS server or configure actual email/SMS delivery. Production application secrets, provider/domain settings and hosting remain required.

@@ -28,7 +28,21 @@
     "openapi": "npm run build && node dist/scripts/openapi.js",
     "local:docker": "tsx scripts/docker-env.ts",
     "db:migrate:test": "tsx scripts/migrate-test.ts",
-    "predev": "prisma generate"
+    "predev": "prisma generate",
+    "dev:local": "prisma generate && node scripts/db-profile.mjs local dev",
+    "dev:staging": "prisma generate && node scripts/db-profile.mjs staging dev",
+    "start:staging": "node scripts/db-profile.mjs staging start",
+    "start:production": "node scripts/db-profile.mjs production start",
+    "db:status:local": "node scripts/db-profile.mjs local status",
+    "db:status:staging": "node scripts/db-profile.mjs staging status",
+    "db:status:production": "node scripts/db-profile.mjs production status",
+    "db:migrate:staging": "node scripts/db-profile.mjs staging migrate",
+    "db:migrate:production": "node scripts/db-profile.mjs production migrate",
+    "db:studio:local": "node scripts/db-profile.mjs local studio",
+    "db:studio:staging": "node scripts/db-profile.mjs staging studio",
+    "neon:database": "node scripts/neon-database.mjs",
+    "test:cloud:staging": "NODE_OPTIONS=--experimental-vm-modules jest --config jest.cloud.config.mjs --runInBand",
+    "test:browser:serve": "prisma generate && tsc -p tsconfig.browser-test.json && node .local/browser-build/test/browser-server.js"
   },
   "dependencies": {
     "@nestjs/common": "^12.6.3",
@@ -60,6 +74,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@neon/config": "^1.14.8",
     "@nestjs/testing": "^12.6.3",
     "@types/cookie-parser": "^1.4.10",
     "@types/express": "^5.0.6",

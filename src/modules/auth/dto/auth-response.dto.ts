@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 export class AcceptedResponseDto {
   @ApiProperty({ enum: ['REQUEST_ACCEPTED'] }) status!: string;
   @ApiProperty() message!: string;
+  @ApiPropertyOptional({ example: 45 }) resendAfter?: number;
 }
 export class MfaFlowResponseDto {
   @ApiProperty({ enum: ['MFA_REQUIRED', 'MFA_ENROLLMENT_REQUIRED'] }) status!: string;
@@ -11,6 +12,17 @@ export class MfaFlowResponseDto {
   challengeToken!: string;
   @ApiProperty({ example: 600 }) expiresIn!: number;
   @ApiProperty({ type: [String], enum: ['TOTP', 'SMS', 'RECOVERY'] }) availableMethods!: string[];
+  @ApiPropertyOptional({
+    type: 'array',
+    items: {
+      type: 'object',
+      properties: {
+        method: { type: 'string', enum: ['SMS'] },
+        code: { type: 'string', enum: ['SMS_UNAVAILABLE'] },
+      },
+    },
+  })
+  unavailableMethods?: { method: 'SMS'; code: 'SMS_UNAVAILABLE' }[];
 }
 export class FactorResponseDto {
   @ApiProperty({ enum: ['CODE_REQUIRED', 'CODE_SENT'] }) status!: string;
@@ -71,4 +83,6 @@ export class CurrentUserResponseDto {
   @ApiProperty({ type: [MembershipResponseDto] }) memberships!: MembershipResponseDto[];
   @ApiProperty() dashboard!: string;
   @ApiProperty({ enum: [true] }) mfaVerified!: boolean;
+  @ApiProperty({ enum: [true] }) emailVerified!: boolean;
+  @ApiProperty({ enum: ['TOTP', 'SMS', 'RECOVERY'] }) mfaMethod!: string;
 }

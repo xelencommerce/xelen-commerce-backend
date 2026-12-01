@@ -4,6 +4,7 @@ export class ApiError extends HttpException {
     status: number,
     readonly code: string,
     message: string,
+    readonly details?: { fields?: Record<string, string[]>; retryAfter?: number },
   ) {
     super({ code, message }, status);
   }

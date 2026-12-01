@@ -12,7 +12,8 @@ import type { RegisterDto, LoginDto, ResetPasswordDto } from './dto/auth.dto.js'
 import type { AuthenticatedUser, RequestContext } from '../../types/auth.js';
 const accepted = {
   status: 'REQUEST_ACCEPTED',
-  message: 'If this request is eligible, an email will be delivered with the next steps.',
+  resendAfter: 45,
+  message: 'If this request is eligible, it has been queued for email delivery.',
 };
 @Injectable()
 export class AuthService {
@@ -28,6 +29,7 @@ export class AuthService {
   async register(input: RegisterDto, context: RequestContext) {
     await this.limiter.hit('registration-ip', context.ip, 5, 3600);
     this.delivery.requireEmail();
+    await this.limiter.hit('verification-cooldown', input.email, 1, 45, false);
     const passwordHash = await this.passwords.hash(input.password);
     const existing = await this.db.user.findUnique({ where: { email: input.email } });
     if (existing) return accepted;
@@ -74,6 +76,7 @@ export class AuthService {
     return accepted;
   }
   async resendVerification(email: string) {
+    await this.limiter.hit('verification-cooldown', email, 1, 45);
     await this.limiter.hit('verification-email', email, 3, 3600);
     this.delivery.requireEmail();
     const user = await this.db.user.findUnique({ where: { email } });
@@ -193,6 +196,7 @@ export class AuthService {
     });
   }
   async forgotPassword(email: string) {
+    await this.limiter.hit('password-reset-cooldown', email, 1, 45);
     await this.limiter.hit('password-reset', email, 3, 3600);
     this.delivery.requireEmail();
     const user = await this.db.user.findUnique({ where: { email } });

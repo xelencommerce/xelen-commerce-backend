@@ -7,6 +7,7 @@ import { JwtService } from '@nestjs/jwt';
 import request, { type Response as TestResponse } from 'supertest';
 import pg from 'pg';
 import * as OTPAuth from 'otpauth';
+import { Configuration } from '../../src/config/environment.js';
 import { AppModule } from '../../src/app.module.js';
 import { configureApplication } from '../../src/bootstrap.js';
 import { DatabaseService } from '../../src/infrastructure/database/database.service.js';
@@ -738,5 +739,68 @@ describe('PostgreSQL-backed security and API integration', () => {
     await post('/auth/logout-all').auth(merchantA.access, { type: 'bearer' }).send({}).expect(200);
     await get('/auth/me', merchantA).expect(401);
     await get('/auth/me', { ...merchantA, access: first }).expect(401);
+  });
+  test('email resend cooldowns and validation errors expose safe authoritative metadata', async () => {
+    const email = `resend-${randomUUID()}@example.test`;
+    const created = await post('/auth/register')
+      .send({ email, password, confirmPassword: password })
+      .expect(202);
+    expect(created.body.data.resendAfter).toBe(45);
+    const known = await post('/auth/verify-email/resend').send({ email }).expect(429);
+    expect(Number(known.headers['retry-after'])).toBeGreaterThan(0);
+    const absent = `absent-${randomUUID()}@example.test`;
+    await post('/auth/verify-email/resend').send({ email: absent }).expect(202);
+    const unknown = await post('/auth/verify-email/resend').send({ email: absent }).expect(429);
+    expect(unknown.body.error.code).toBe(known.body.error.code);
+    const invalid = await post('/auth/register')
+      .send({ email: 'invalid', password: 'secret-invalid', confirmPassword: 'wrong' })
+      .expect(400);
+    expect(invalid.body.error.fields.email).toEqual(['Please check this field.']);
+    expect(JSON.stringify(invalid.body)).not.toContain('secret-invalid');
+  });
+  test('repeated authenticator setup preserves the QR secret and reports remaining challenge lifetime', async () => {
+    const email = `setup-${randomUUID()}@example.test`;
+    await post('/auth/register').send({ email, password, confirmPassword: password }).expect(202);
+    await deliverAll();
+    const verified = await post('/auth/verify-email')
+      .send({ token: delivery.token(email, 'verify-email') })
+      .expect(200);
+    expect(verified.body.data.availableMethods).not.toContain('SMS');
+    expect(verified.body.data.unavailableMethods).toContainEqual({
+      method: 'SMS',
+      code: 'SMS_UNAVAILABLE',
+    });
+    const first = await post('/auth/mfa/totp/setup')
+      .send({ challengeToken: verified.body.data.challengeToken })
+      .expect(200);
+    const second = await post('/auth/mfa/totp/setup')
+      .send({ challengeToken: verified.body.data.challengeToken })
+      .expect(200);
+    expect(second.body.data.otpauthUri).toBe(first.body.data.otpauthUri);
+    expect(second.body.data.expiresIn).toBeLessThanOrEqual(first.body.data.expiresIn);
+    expect(second.body.data.expiresIn).toBeGreaterThan(0);
+  });
+  test('trusts proxy IP metadata only with the backend-only credential', async () => {
+    const values = app.get(Configuration).values;
+    const previous = values.AUTH_PROXY_SECRET;
+    values.AUTH_PROXY_SECRET = 'p'.repeat(64);
+    try {
+      await post('/auth/register')
+        .set('X-Xelen-Proxy-Key', values.AUTH_PROXY_SECRET)
+        .set('X-Xelen-Client-IP', '203.0.113.10')
+        .send({ email: 'invalid' })
+        .expect(400);
+      const trusted = crypto.digest('rate-limit', 'request-ip:203.0.113.10');
+      expect(await db.rateLimitBucket.findUnique({ where: { key: trusted } })).not.toBeNull();
+      await post('/auth/register')
+        .set('X-Xelen-Proxy-Key', 'forged')
+        .set('X-Xelen-Client-IP', '203.0.113.11')
+        .send({ email: 'invalid' })
+        .expect(400);
+      const forged = crypto.digest('rate-limit', 'request-ip:203.0.113.11');
+      expect(await db.rateLimitBucket.findUnique({ where: { key: forged } })).toBeNull();
+    } finally {
+      values.AUTH_PROXY_SECRET = previous;
+    }
   });
 });

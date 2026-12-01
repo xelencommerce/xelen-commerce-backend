@@ -5316,6 +5316,10 @@
           },
           "message": {
             "type": "string"
+          },
+          "resendAfter": {
+            "type": "number",
+            "example": 45
           }
         },
         "required": [
@@ -5377,6 +5381,26 @@
                 "SMS",
                 "RECOVERY"
               ]
+            }
+          },
+          "unavailableMethods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "method": {
+                  "type": "string",
+                  "enum": [
+                    "SMS"
+                  ]
+                },
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "SMS_UNAVAILABLE"
+                  ]
+                }
+              }
             }
           }
         },
@@ -5774,6 +5798,20 @@
             "enum": [
               true
             ]
+          },
+          "emailVerified": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "mfaMethod": {
+            "type": "string",
+            "enum": [
+              "TOTP",
+              "SMS",
+              "RECOVERY"
+            ]
           }
         },
         "required": [
@@ -5783,7 +5821,9 @@
           "permissions",
           "memberships",
           "dashboard",
-          "mfaVerified"
+          "mfaVerified",
+          "emailVerified",
+          "mfaMethod"
         ]
       },
       "BusinessProfileDto": {
@@ -6267,6 +6307,19 @@
           "message": {
             "type": "string",
             "example": "The request contains invalid data."
+          },
+          "fields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "retryAfter": {
+            "type": "number",
+            "minimum": 1
           }
         },
         "required": [

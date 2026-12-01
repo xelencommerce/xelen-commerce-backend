@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { Configuration } from '../../config/environment.js';
 import { randomBytes, randomInt } from 'node:crypto';
 import * as OTPAuth from 'otpauth';
 import QRCode from 'qrcode';
@@ -32,6 +33,7 @@ export class MfaService {
     private readonly crypto: CryptoService,
     private readonly delivery: DeliveryService,
     private readonly sessions: SessionService,
+    private readonly config: Configuration,
   ) {}
   async issue(
     tx: Transaction,
@@ -78,7 +80,13 @@ export class MfaService {
           : 'MFA_REQUIRED',
       challengeToken: raw,
       expiresIn: CHALLENGE_TTL_MS / 1000,
-      availableMethods: methods,
+      availableMethods: methods.filter(
+        (method) => method !== 'SMS' || this.config.values.SMS_PROVIDER !== 'disabled',
+      ),
+      unavailableMethods:
+        methods.includes('SMS') && this.config.values.SMS_PROVIDER === 'disabled'
+          ? [{ method: 'SMS', code: 'SMS_UNAVAILABLE' }]
+          : [],
     };
   }
   private async locked<T>(
@@ -120,29 +128,36 @@ export class MfaService {
   async setupTotp(raw: string) {
     const result = await this.locked(raw, async (tx, challenge) => {
       this.assertEnrollment(challenge);
+      const secret =
+        challenge.selectedKind === 'TOTP' && challenge.pendingSecretCipher
+          ? OTPAuth.Secret.fromBase32(this.crypto.decrypt(challenge.pendingSecretCipher))
+          : new OTPAuth.Secret({ size: 20 });
       const totp = new OTPAuth.TOTP({
         issuer: 'Xelen Commerce',
         label: challenge.user.email,
         algorithm: 'SHA1',
         digits: 6,
         period: 30,
-        secret: new OTPAuth.Secret({ size: 20 }),
+        secret,
       });
       await tx.mfaChallenge.update({
         where: { id: challenge.id },
         data: {
           selectedKind: 'TOTP',
-          pendingSecretCipher: this.crypto.encrypt(totp.secret.base32),
+          pendingSecretCipher: this.crypto.encrypt(secret.base32),
           otpHash: null,
         },
       });
-      return { uri: totp.toString() };
+      return {
+        uri: totp.toString(),
+        expiresIn: Math.max(0, Math.floor((challenge.expiresAt.valueOf() - Date.now()) / 1000)),
+      };
     });
     return {
       status: 'ENROLLMENT_PENDING',
       otpauthUri: result.uri,
       qrCodeDataUrl: await QRCode.toDataURL(result.uri, { errorCorrectionLevel: 'M', width: 256 }),
-      expiresIn: CHALLENGE_TTL_MS / 1000,
+      expiresIn: result.expiresIn,
     };
   }
   async challenge(input: MfaChallengeDto) {
@@ -199,11 +214,12 @@ export class MfaService {
       )
         throw new ApiError(400, 'INVALID_PHONE', 'Use a valid E.164 phone number.');
       if (challenge.lastSentAt && Date.now() - challenge.lastSentAt.valueOf() < RESEND_COOLDOWN_MS)
-        throw new ApiError(
-          429,
-          'RESEND_COOLDOWN',
-          'Wait 45 seconds before requesting another code.',
-        );
+        throw new ApiError(429, 'RESEND_COOLDOWN', 'Wait before requesting another code.', {
+          retryAfter: Math.max(
+            1,
+            Math.ceil((RESEND_COOLDOWN_MS - (Date.now() - challenge.lastSentAt.valueOf())) / 1000),
+          ),
+        });
       if (challenge.resendCount >= 5)
         throw new ApiError(429, 'RESEND_LIMIT', 'Start a new verification challenge.');
       const code = String(randomInt(0, 1_000_000)).padStart(6, '0');

@@ -8,11 +8,13 @@ const schema = z
     HOST: z.enum(['127.0.0.1', '0.0.0.0']).default('127.0.0.1'),
     PORT: z.coerce.number().int().min(1).max(65535).default(4000),
     API_PREFIX: z.literal('api/v1').default('api/v1'),
+    DATABASE_ENVIRONMENT: z.enum(['local', 'staging', 'production']).default('local'),
     DATABASE_URL: z
       .string()
       .url()
       .refine((value) => /^postgres(?:ql)?:\/\//.test(value)),
     DB_POOL_MAX: z.coerce.number().int().min(1).max(50).default(10),
+    DB_CONNECT_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(10000),
     REDIS_URL: z.preprocess(
       (value) => (value === '' ? undefined : value),
       z.string().url().optional(),
@@ -36,8 +38,11 @@ const schema = z
     COOKIE_SAME_SITE: z.enum(['strict', 'lax', 'none']).default('lax'),
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(2).default(0),
     DOCS_ENABLED: boolean.default(true),
-    EMAIL_PROVIDER: z.enum(['disabled', 'smtp']).default('disabled'),
+    EMAIL_PROVIDER: z.enum(['disabled', 'smtp', 'brevo']).default('disabled'),
     EMAIL_FROM: z.email().default('security@localhost.test'),
+    EMAIL_FROM_NAME: z.string().trim().min(1).max(100).default('Xelen Commerce'),
+    BREVO_API_KEY: z.string().default(''),
+    AUTH_PROXY_SECRET: z.string().default(''),
     SMTP_HOST: z.string().default('127.0.0.1'),
     SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(51025),
     SMTP_USER: z.string().default(''),
@@ -50,6 +55,18 @@ const schema = z
   })
   .superRefine((env, context) => {
     const production = env.NODE_ENV === 'production' || env.NODE_ENV === 'staging';
+    if (env.EMAIL_PROVIDER === 'brevo' && !env.BREVO_API_KEY.trim())
+      context.addIssue({
+        code: 'custom',
+        path: ['BREVO_API_KEY'],
+        message: 'Configure a backend-only Brevo API key.',
+      });
+    if (env.AUTH_PROXY_SECRET && env.AUTH_PROXY_SECRET.length < 64)
+      context.addIssue({
+        code: 'custom',
+        path: ['AUTH_PROXY_SECRET'],
+        message: 'Use a proxy secret of at least 64 characters.',
+      });
     if (new Set([env.JWT_ACCESS_SECRET, env.JWT_REFRESH_SECRET, env.TOKEN_HASH_SECRET]).size !== 3)
       context.addIssue({
         code: 'custom',
@@ -84,7 +101,29 @@ const schema = z
         message: 'Use an exact frontend HTTP(S) origin without a path.',
       });
     }
-    if (production && new URL(env.DATABASE_URL).searchParams.get('sslmode') !== 'verify-full')
+    const database = new URL(env.DATABASE_URL);
+    if (
+      env.DATABASE_ENVIRONMENT === 'local' &&
+      !['localhost', '127.0.0.1', '[::1]', 'postgres'].includes(database.hostname)
+    )
+      context.addIssue({
+        code: 'custom',
+        path: ['DATABASE_ENVIRONMENT'],
+        message: 'Cloud databases require an explicit staging or production database environment.',
+      });
+    if (
+      env.DATABASE_ENVIRONMENT !== 'local' &&
+      ['localhost', '127.0.0.1', '[::1]', 'postgres'].includes(database.hostname)
+    )
+      context.addIssue({
+        code: 'custom',
+        path: ['DATABASE_ENVIRONMENT'],
+        message: 'Cloud profiles cannot target the local development or test database.',
+      });
+    if (
+      (production || env.DATABASE_ENVIRONMENT !== 'local') &&
+      database.searchParams.get('sslmode') !== 'verify-full'
+    )
       context.addIssue({
         code: 'custom',
         path: ['DATABASE_URL'],

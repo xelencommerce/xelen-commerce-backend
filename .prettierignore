@@ -5,3 +5,5 @@ src/generated/
 package-lock.json
 .local/
 docs/openapi.json
+.agents/
+.codex/

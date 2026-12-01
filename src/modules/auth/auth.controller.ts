@@ -306,8 +306,10 @@ export class AuthController {
       'Consume a single-use reset token, change the password and revoke sessions/challenges.',
   })
   @ApiSuccess(StatusResponseDto, 200)
-  reset(@Body() body: ResetPasswordDto) {
-    return this.auth.resetPassword(body);
+  async reset(@Body() body: ResetPasswordDto, @Res({ passthrough: true }) response: Response) {
+    const result = await this.auth.resetPassword(body);
+    this.clear(response);
+    return result;
   }
   @ApiBearerAuth()
   @Get('me')

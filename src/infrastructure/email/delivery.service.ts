@@ -2,6 +2,20 @@ import { Injectable } from '@nestjs/common';
 import { createTransport } from 'nodemailer';
 import { Configuration } from '../../config/environment.js';
 import { ApiError } from '../../common/exceptions/api-error.js';
+import { emailTemplate } from './email-template.js';
+export class EmailDeliveryError extends ApiError {
+  constructor(
+    readonly retryable: boolean,
+    retryAfter?: number,
+  ) {
+    super(
+      503,
+      'EMAIL_UNAVAILABLE',
+      'Email delivery is temporarily unavailable.',
+      retryAfter ? { retryAfter } : undefined,
+    );
+  }
+}
 /** Replace in tests through dependency injection; never expose inbox/debug routes. */
 @Injectable()
 export class DeliveryService {
@@ -25,6 +39,45 @@ export class DeliveryService {
   ): Promise<void> {
     this.requireEmail();
     const env = this.config.values;
+    const template = emailTemplate(env.FRONTEND_URL, purpose, token);
+    if (env.EMAIL_PROVIDER === 'brevo') {
+      try {
+        const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+          method: 'POST',
+          redirect: 'error',
+          signal: AbortSignal.timeout(10000),
+          headers: {
+            'api-key': env.BREVO_API_KEY,
+            'content-type': 'application/json',
+            accept: 'application/json',
+          },
+          body: JSON.stringify({
+            sender: { email: env.EMAIL_FROM, name: env.EMAIL_FROM_NAME },
+            to: [{ email: to }],
+            subject: template.subject,
+            htmlContent: template.html,
+            textContent: template.text,
+          }),
+        });
+        if (!response.ok) {
+          const seconds = Number(
+            response.headers.get('retry-after') ?? response.headers.get('x-sib-ratelimit-reset'),
+          );
+          await response.body?.cancel();
+          throw new EmailDeliveryError(
+            response.status === 429 || response.status >= 500,
+            Number.isFinite(seconds) && seconds > 0
+              ? Math.min(3600, Math.ceil(seconds))
+              : undefined,
+          );
+        }
+        await response.body?.cancel();
+        return;
+      } catch (error) {
+        if (error instanceof EmailDeliveryError) throw error;
+        throw new EmailDeliveryError(true);
+      }
+    }
     const transport = createTransport({
       host: env.SMTP_HOST,
       port: env.SMTP_PORT,
@@ -40,11 +93,9 @@ export class DeliveryService {
       await transport.sendMail({
         from: env.EMAIL_FROM,
         to,
-        subject:
-          purpose === 'verify-email'
-            ? 'Verify your Xelen Commerce email'
-            : 'Reset your Xelen Commerce password',
-        text: `Continue securely: ${env.FRONTEND_URL.replace(/\/$/, '')}/${purpose}?token=${encodeURIComponent(token)}\n\nIf you did not request this, ignore this message.`,
+        subject: template.subject,
+        text: template.text,
+        html: template.html,
       });
     } catch {
       throw new ApiError(503, 'EMAIL_UNAVAILABLE', 'Email delivery is temporarily unavailable.');

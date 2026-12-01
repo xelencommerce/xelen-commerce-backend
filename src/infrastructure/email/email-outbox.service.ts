@@ -2,7 +2,7 @@ import { Injectable, type OnApplicationBootstrap, type OnModuleDestroy } from '@
 import { DatabaseService, type Transaction } from '../database/database.service.js';
 import { CryptoService } from '../security/crypto.service.js';
 import { Configuration } from '../../config/environment.js';
-import { DeliveryService } from './delivery.service.js';
+import { DeliveryService, EmailDeliveryError } from './delivery.service.js';
 import { z } from 'zod';
 const messageSchema = z.object({
   to: z.email(),
@@ -59,6 +59,9 @@ export class EmailOutboxService implements OnApplicationBootstrap, OnModuleDestr
     });
     if (!job) return;
     let delivered = false;
+    let skipped = false;
+    let permanent = false;
+    let retryAfter = 0;
     if (job.expiresAt > new Date()) {
       try {
         const message = messageSchema.parse(JSON.parse(this.crypto.decrypt(job.payloadCipher)));
@@ -75,19 +78,29 @@ export class EmailOutboxService implements OnApplicationBootstrap, OnModuleDestr
             expiresAt: { gt: new Date() },
           },
         });
-        if (valid) await this.delivery.email(message.to, message.purpose, message.token);
-        delivered = true;
-      } catch {
+        if (valid) {
+          await this.delivery.email(message.to, message.purpose, message.token);
+          delivered = true;
+        } else skipped = true;
+      } catch (error) {
+        if (error instanceof EmailDeliveryError) {
+          permanent = !error.retryable;
+          retryAfter = error.details?.retryAfter ?? 0;
+        }
         /* Retry without logging recipient, token, provider error or payload. */
       }
     }
-    if (delivered || job.expiresAt <= new Date() || job.attempts >= 5) {
+    if (delivered || skipped || permanent || job.expiresAt <= new Date() || job.attempts >= 5) {
       await this.db.actor(job.userId, async (tx) => {
         await tx.emailOutbox.delete({ where: { id: job.id } });
         await tx.auditLog.create({
           data: {
             actorId: job.userId,
-            action: delivered ? 'EMAIL_DELIVERY_COMPLETED' : 'EMAIL_DELIVERY_EXHAUSTED',
+            action: delivered
+              ? 'EMAIL_PROVIDER_ACCEPTED'
+              : skipped
+                ? 'EMAIL_DELIVERY_SKIPPED'
+                : 'EMAIL_DELIVERY_EXHAUSTED',
           },
         });
       });
@@ -96,7 +109,10 @@ export class EmailOutboxService implements OnApplicationBootstrap, OnModuleDestr
         where: { id: job.id },
         data: {
           leaseUntil: null,
-          nextAttemptAt: new Date(Date.now() + Math.min(300000, 5000 * 2 ** (job.attempts - 1))),
+          nextAttemptAt: new Date(
+            Date.now() +
+              Math.max(retryAfter * 1000, Math.min(300000, 5000 * 2 ** (job.attempts - 1))),
+          ),
         },
       });
     }

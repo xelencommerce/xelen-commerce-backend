@@ -5,7 +5,7 @@
 Public registration creates a pending user, pending merchant and Merchant Admin membership in one transaction. It cannot assign a platform role. Email ownership **must be verified before MFA enrollment or a session**; this additional step was explicitly approved. Registration, email resend and forgot-password use the same generic eligibility message for existing/unknown accounts.
 
 1. POST `auth/register` with normalized email, password and matching confirmation. Receive 202 REQUEST_ACCEPTED; email delivery is queued transactionally.
-2. Read the email's opaque token. The frontend must implement `/verify-email?token=...`, remove the token from the URL immediately, and POST it to `auth/verify-email`. No frontend changes were authorized in this milestone.
+2. Read the email's opaque token. The frontend implements `/verify-email#token=...` (and accepts legacy query-token links), captures the token in memory, removes it from the URL, and explicitly POSTs it to `auth/verify-email`.
 3. Receive MFA_ENROLLMENT_REQUIRED, challengeToken, availableMethods and expiry. Keep the challenge only in memory.
 4. TOTP: POST `mfa/totp/setup`, show the real QR/URI, then POST `mfa/totp/confirm` with the challenge and current six-digit code. SMS: POST `mfa/challenge` with method SMS and normalized E.164 phone, then `mfa/verify` with the delivered code. Public methods still require possession of a valid scoped challenge.
 5. Only confirmed MFA issues AUTHENTICATED, a short-lived bearer access token, and an HttpOnly refresh cookie. Save one-time recovery codes securely offline. GET `auth/me` for verified roles, memberships and navigation destination.
@@ -43,3 +43,15 @@ Forgot-password returns generic 202. The random 256-bit link token expires after
 `ADMIN_EMAIL=authorized@example.com npm run admin:create` runs an explicit privileged CLI with MIGRATION_DATABASE_URL and email delivery. It refuses to promote an existing customer account, creates no known password, audits provisioning and sends a short-lived password setup link. Operator provisioning attests the selected email; possession of that setup link and mandatory TOTP still precede login. Do not run the migration/operator identity in the web service. No privileged account is seeded automatically.
 
 Rotate signing/HMAC/encryption keys through a planned operation: key changes invalidate tokens, and changing the MFA encryption key without decrypt/re-encrypt migration makes existing factors/outbox unreadable. Current v1 ciphertext has no key ring. A versioned key-rotation rollout and external secret manager remain production requirements.
+
+## React integration additions
+
+`auth/me` additionally reports `emailVerified: true` and `mfaMethod: TOTP | SMS | RECOVERY`. These values follow current database-verified session state. Frontend `/admin/master-dashboard` maps to its existing protected `/admin` placeholder; the Super Admin TOTP restriction is retained. No dashboard data is integrated.
+
+MFA responses identify unavailable SMS methods when the provider is disabled. TOTP setup reuses an authorized pending secret and reports remaining challenge lifetime. SMS remains provider-gated and no fake delivery is enabled. Initial recovery codes are displayed once in browser memory and cleared after acknowledgment; settings/regeneration remain separate.
+
+Registration, verification resend, and reset request responses include `resendAfter: 45`. Cooldown enforcement and hourly limits run before account eligibility checks; generic accepted responses retain enumeration protection. `error.fields` contains allowlisted field names and generic safe messages, never input values. Rate-limit errors expose `error.retryAfter` and `Retry-After`. Password reset clears the requesting browser's cookies and retains global session/challenge invalidation.
+
+Brevo uses the native transactional HTTPS API behind DeliveryService, with backend-only key/sender validation. The encrypted outbox remains transactional. A 202 response means accepted/queued, not delivered. Audits distinguish EMAIL_PROVIDER_ACCEPTED, EMAIL_DELIVERY_SKIPPED, and EMAIL_DELIVERY_EXHAUSTED. Permanent provider rejections stop retries; retryable failures use bounded backoff and provider timing. No recipient/token/payload/provider diagnostic enters logs. New message links carry tokens in fragments and describe expiry. SMTP remains supported.
+
+Same-origin browser requests use `/api/v1` through Vite locally and the Vercel server function after deployment. Current browser CSRF cookies must be read per unsafe request because another tab can rotate them. Web Locks serialize refresh/cookie operations across tabs; generation checks and cache cleanup prevent late session resurrection. Never weaken refresh reuse detection to accommodate concurrency.

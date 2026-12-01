@@ -35,6 +35,8 @@ Exact versions from the npm lockfile. Generated 2026-11-27 on Node 22.20.0 / npm
 
 ## Development
 
+Neon integration adds `@neon/config` 1.14.8 for the PostgreSQL-only policy file; Neon CLI 9.10.0 runs through npx after global installation was denied. The existing runtime database and authentication dependencies are retained.
+
 | Package                | Version |
 | ---------------------- | ------- |
 | @eslint/js             | 10.0.1  |

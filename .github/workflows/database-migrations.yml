@@ -1,0 +1,61 @@
+name: Reviewed Neon migrations
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Approved database environment
+        required: true
+        default: staging
+        type: choice
+        options: [staging, production]
+permissions:
+  contents: read
+concurrency:
+  group: neon-migrations-${{ inputs.target }}
+  cancel-in-progress: false
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Configure required reviewers for neon-production before enabling this workflow.
+    environment: neon-${{ inputs.target }}
+    env:
+      TARGET: ${{ inputs.target }}
+      APPROVED_BRANCH_ID: ${{ vars.NEON_BRANCH_ID }}
+      RUNTIME_URL: ${{ secrets.NEON_DATABASE_URL }}
+      MIGRATION_URL: ${{ secrets.NEON_MIGRATION_DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.22'
+          cache: npm
+      - run: npm ci
+      - name: Prepare a pinned private migration profile
+        run: |
+          node --input-type=module <<'JS'
+          import { readFileSync, writeFileSync } from 'node:fs';
+          const target = process.env.TARGET;
+          if (!['staging', 'production'].includes(target)) throw new Error('Invalid target.');
+          const registry = JSON.parse(readFileSync('neon-targets.json', 'utf8'));
+          const branch = registry.branches[target];
+          if (process.env.APPROVED_BRANCH_ID !== branch.id) throw new Error('Configure the approved branch ID in the protected GitHub environment.');
+          if (!process.env.RUNTIME_URL || !process.env.MIGRATION_URL) throw new Error('Configure environment-scoped migration/runtime connection secrets.');
+          const values = {
+            NODE_ENV: target === 'production' ? 'production' : 'development',
+            DATABASE_ENVIRONMENT: target,
+            NEON_PROJECT_ID: registry.projectId,
+            NEON_BRANCH_ID: branch.id,
+            NEON_BRANCH_NAME: target,
+            DATABASE_URL: process.env.RUNTIME_URL,
+            MIGRATION_DATABASE_URL: process.env.MIGRATION_URL,
+          };
+          writeFileSync(`.env.neon.${target}`, Object.entries(values).map(([key, value]) => `${key}=${value}`).join('\n') + '\n', { mode: 0o600 });
+          JS
+      - name: Apply reviewed migrations
+        run: node scripts/db-profile.mjs "$TARGET" migrate
+      - name: Check migration history
+        run: node scripts/db-profile.mjs "$TARGET" status
+      - name: Remove ephemeral connection profile
+        if: always()
+        run: rm -f -- ".env.neon.${TARGET}"

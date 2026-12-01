@@ -11,3 +11,8 @@ src/generated/
 *.tsbuildinfo
 .DS_Store
 README.md
+.neon
+.neon.*
+.agents/
+.codex/
+skills-lock.json

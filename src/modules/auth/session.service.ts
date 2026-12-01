@@ -148,6 +148,8 @@ export class SessionService {
       })),
       dashboard: principal.roles.includes('SUPER_ADMIN') ? '/admin/master-dashboard' : '/merchant',
       mfaVerified: true,
+      emailVerified: true,
+      mfaMethod: principal.mfaKind,
     };
   }
   async issue(

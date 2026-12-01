@@ -11,3 +11,7 @@
 - Keep `.env*`, generated clients, local database data and `README.md` ignored; README remains on this computer as requested. Commit `.env.example` and migrations only. Do not commit/push without instructions.
 - Before database changes, read the available PostgreSQL best-practices skill. Add a new versioned migration; never rewrite a migration already applied.
 - Run `npm run check` and `npm audit --audit-level=moderate`. Integration tests require the isolated local `xelen_test` database and must fail closed for other targets.
+- Neon is PostgreSQL only; do not enable managed Auth, Data API, Functions or storage for this project. Keep pg/PrismaPg and the NestJS auth contracts.
+- Local `.env` remains the default. Use explicit profile commands for cloud staging/production, direct operator URLs for migrations, and the restricted runtime URL for the API. Never overwrite `.env` with CLI auto-pulls: use `--no-env-pull` and separate ignored files.
+- Never run the local integration suite, TRUNCATE, seeds, reset or db push against Neon. Cloud verification is opt-in `test:cloud:staging`, checks its endpoint, and uses labeled staging-only delivery fixtures. No production test users.
+- The optional macOS IPv4 resolver applies only to migration child processes. Preserve cloud hostname/certificate validation; never solve routing by disabling TLS/RLS or granting neon_superuser to the runtime role.

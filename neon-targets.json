@@ -1,0 +1,14 @@
+{
+  "projectId": "tiny-unit-42456338",
+  "database": "neondb",
+  "branches": {
+    "staging": {
+      "id": "br-damp-feather-bbmimeif",
+      "host": "ep-restless-art-bb10fxsz.c-15.us-east-1.aws.neon.tech"
+    },
+    "production": {
+      "id": "br-silent-forest-bb2ys6pu",
+      "host": "ep-summer-sky-bbudhww5.c-15.us-east-1.aws.neon.tech"
+    }
+  }
+}

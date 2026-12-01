@@ -12,19 +12,23 @@ export class DatabaseService extends PrismaClient implements OnModuleInit, OnMod
       adapter: new PrismaPg({
         connectionString: config.values.DATABASE_URL,
         max: config.values.DB_POOL_MAX,
-        connectionTimeoutMillis: 5000,
+        connectionTimeoutMillis: config.values.DB_CONNECT_TIMEOUT_MS,
         idleTimeoutMillis: 30000,
+        enableChannelBinding: true,
       }),
     });
   }
   async onModuleInit() {
     await this.$connect();
-    const roles = await this.$queryRaw<
-      { unsafe: boolean }[]
-    >`SELECT (rolsuper OR rolbypassrls) AS unsafe FROM pg_roles WHERE rolname = current_user`;
+    const roles = await this.$queryRaw<{ unsafe: boolean }[]>`WITH RECURSIVE reachable_roles AS (
+        SELECT oid FROM pg_roles WHERE rolname = current_user
+        UNION
+        SELECT membership.roleid FROM pg_auth_members membership JOIN reachable_roles ON membership.member = reachable_roles.oid
+      ) SELECT bool_or(role.rolsuper OR role.rolbypassrls OR role.rolcreaterole OR role.rolcreatedb OR role.rolreplication OR role.rolname = 'neon_superuser') AS unsafe
+      FROM pg_roles role JOIN reachable_roles ON role.oid = reachable_roles.oid`;
     const owned = await this.$queryRaw<
       { count: bigint }[]
-    >`SELECT count(*) FROM pg_tables WHERE schemaname = 'public' AND tableowner = current_user`;
+    >`SELECT count(*) FROM pg_tables WHERE schemaname IN ('public', 'app_private') AND pg_has_role(current_user, tableowner, 'MEMBER')`;
     if (!roles[0] || roles[0].unsafe || Number(owned[0]?.count) > 0)
       throw new Error(
         'Unsafe database role: use a non-owner, non-superuser, NOBYPASSRLS application role.',

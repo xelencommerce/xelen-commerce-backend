@@ -1,0 +1,8 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": ".local/browser-build"
+  },
+  "include": ["src/**/*.ts", "test/browser-server.ts"],
+  "exclude": ["node_modules", "dist", ".local", "**/*.spec.ts"]
+}

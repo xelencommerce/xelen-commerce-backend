@@ -7,3 +7,8 @@ coverage
 .local
 README.md
 *.log
+.neon
+.neon.*
+.agents
+.codex
+skills-lock.json

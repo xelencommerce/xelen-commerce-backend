@@ -38,8 +38,12 @@ export class ApiExceptionFilter implements ExceptionFilter {
               ? 'The request payload is too large.'
               : 'The request could not be completed.';
     if (status >= 500) this.logger.error({ code, status, requestId: request.id }, 'Request failed');
-    response
-      .status(status)
-      .json({ success: false, error: { code, message }, requestId: String(request.id ?? '') });
+    const details = error instanceof ApiError ? error.details : undefined;
+    if (details?.retryAfter) response.setHeader('Retry-After', String(details.retryAfter));
+    response.status(status).json({
+      success: false,
+      error: { code, message, ...details },
+      requestId: String(request.id ?? ''),
+    });
   }
 }
