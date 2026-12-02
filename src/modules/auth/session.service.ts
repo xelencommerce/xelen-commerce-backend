@@ -136,16 +136,34 @@ export class SessionService {
         },
       }),
     );
+    const namedMemberships = await Promise.all(
+      memberships.map(async (membership) => {
+        const merchant = await this.db.tenant(principal.userId, membership.tenantId, (tx) =>
+          tx.merchant.findFirst({
+            where: {
+              id: membership.tenantId,
+              memberships: { some: { userId: principal.userId, status: 'ACTIVE' } },
+            },
+            select: { name: true, status: true },
+          }),
+        );
+        return { ...membership, merchant };
+      }),
+    );
     return {
       id: principal.userId,
       email: principal.email,
       roles: principal.roles,
       permissions: principal.permissions,
-      memberships: memberships.map((item) => ({
-        tenantId: item.tenantId,
-        role: item.role.name,
-        permissions: item.role.permissions.map((permission) => permission.permission.key),
-      })),
+      memberships: namedMemberships
+        .filter((item) => item.merchant !== null)
+        .map((item) => ({
+          name: item.merchant!.name,
+          status: item.merchant!.status,
+          tenantId: item.tenantId,
+          role: item.role.name,
+          permissions: item.role.permissions.map((permission) => permission.permission.key),
+        })),
       dashboard: principal.roles.includes('SUPER_ADMIN') ? '/admin/master-dashboard' : '/merchant',
       mfaVerified: true,
       emailVerified: true,

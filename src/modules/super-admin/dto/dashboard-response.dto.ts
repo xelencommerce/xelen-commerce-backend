@@ -27,15 +27,6 @@ export class MetricsResponseDto {
   @ApiProperty({ type: MetricResponseDto }) openSupportTickets!: MetricResponseDto;
   @ApiProperty({ type: MetricResponseDto }) pendingKyc!: MetricResponseDto;
 }
-export class OverviewResponseDto {
-  @ApiProperty({ type: DateRangeResponseDto }) dateRange!: DateRangeResponseDto;
-  @ApiProperty() activeMerchants!: number;
-  @ApiProperty() registeredMerchants!: number;
-  @ApiProperty({ type: FinancialResponseDto }) financial!: FinancialResponseDto;
-  @ApiProperty({ type: MetricResponseDto }) support!: MetricResponseDto;
-  @ApiProperty({ type: MetricResponseDto }) kyc!: MetricResponseDto;
-  @ApiProperty({ type: MetricResponseDto }) risk!: MetricResponseDto;
-}
 export class PaginationResponseDto {
   @ApiProperty() page!: number;
   @ApiProperty() pageSize!: number;
@@ -46,13 +37,14 @@ export class MerchantActivityResponseDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ format: 'uuid' }) merchantId!: string;
   @ApiProperty({ type: String, nullable: true }) name!: string | null;
-  @ApiProperty({ enum: ['REGISTERED', 'BUSINESS_PROFILE_UPDATED'] }) status!: string;
+  @ApiProperty({ enum: ['REGISTERED', 'BUSINESS_PROFILE_UPDATED', 'DEMO_SEEDED'] }) status!: string;
   @ApiProperty({
     type: String,
     nullable: true,
     description: 'Subscription source is not integrated.',
   })
   plan!: string | null;
+  @ApiProperty() isDemo!: boolean;
   @ApiProperty({ format: 'date-time' }) date!: string;
 }
 export class ActivityPageResponseDto {
@@ -99,4 +91,20 @@ export class RiskPageResponseDto extends MetricResponseDto {
   })
   items!: unknown[];
   @ApiProperty({ type: PaginationResponseDto }) pagination!: PaginationResponseDto;
+}
+
+export class OverviewResponseDto {
+  @ApiProperty({ type: DateRangeResponseDto }) dateRange!: DateRangeResponseDto;
+  @ApiProperty() activeMerchants!: number;
+  @ApiProperty() registeredMerchants!: number;
+  @ApiProperty({ type: FinancialResponseDto }) financial!: FinancialResponseDto;
+  @ApiProperty({ type: MetricResponseDto }) support!: MetricResponseDto;
+  @ApiProperty({ type: MetricResponseDto }) kyc!: MetricResponseDto;
+  @ApiProperty({ type: MetricResponseDto }) risk!: MetricResponseDto;
+  @ApiProperty({ type: MetricsResponseDto }) metrics!: MetricsResponseDto;
+  @ApiProperty({ type: GmvResponseDto }) gmv!: GmvResponseDto;
+  @ApiProperty({ type: PaymentHealthResponseDto }) paymentHealth!: PaymentHealthResponseDto;
+  @ApiProperty({ type: RiskPageResponseDto }) riskAlerts!: RiskPageResponseDto;
+  @ApiProperty({ type: SettlementsResponseDto }) settlements!: SettlementsResponseDto;
+  @ApiProperty({ enum: ['local', 'staging', 'production'] }) environment!: string;
 }

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { Configuration } from '../../config/environment.js';
 import {
   DatabaseService,
   type Transaction,
@@ -50,7 +51,10 @@ const unavailable = (reason: string) => ({
 });
 @Injectable()
 export class DashboardService {
-  constructor(private readonly db: DatabaseService) {}
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly config: Configuration,
+  ) {}
   async read(
     section: string,
     user: AuthenticatedUser,
@@ -68,59 +72,65 @@ export class DashboardService {
           ...unavailable('PAYMENT_SOURCE_NOT_CONFIGURED'),
           currency: query.currency ?? null,
         };
-        if (section === 'metrics')
-          return {
-            dateRange,
-            activeMerchants: {
-              availability: 'available',
-              value: await tx.merchant.count({
-                where: { status: 'ACTIVE', createdAt: { lt: range.until } },
-              }),
-              semantics:
-                'Current ACTIVE merchants created before the end of the selected UTC day; historical status changes are not reconstructed.',
-            },
-            platformGmv: financial,
-            totalTransactions: financial,
-            failedPaymentRate: financial,
-            openSupportTickets: unavailable('SUPPORT_SOURCE_NOT_CONFIGURED'),
-            pendingKyc: unavailable('KYC_REVIEW_SOURCE_NOT_CONFIGURED'),
-          };
-        if (section === 'gmv')
-          return {
-            ...financial,
-            dateRange,
-            series: [],
-            moneyEncoding:
-              'integer minor units as decimal strings; currency required before production aggregation',
-          };
-        if (section === 'payment-health')
-          return {
-            ...financial,
-            dateRange,
-            distribution: [],
-            refundVolume: null,
-            chargebackRate: null,
-          };
-        if (section === 'risk-alerts')
-          return {
-            ...unavailable('RISK_SOURCE_NOT_CONFIGURED'),
-            items: [],
-            pagination: { page: query.page, pageSize: query.pageSize, total: 0, totalPages: 0 },
-          };
-        if (section === 'settlements') return { ...financial, dateRange, items: [] };
+        const gmv = {
+          ...financial,
+          dateRange,
+          series: [],
+          moneyEncoding:
+            'integer minor units as decimal strings; currency required before production aggregation',
+        };
+        const paymentHealth = {
+          ...financial,
+          dateRange,
+          distribution: [],
+          refundVolume: null,
+          chargebackRate: null,
+        };
+        const riskAlerts = {
+          ...unavailable('RISK_SOURCE_NOT_CONFIGURED'),
+          items: [],
+          pagination: { page: query.page, pageSize: query.pageSize, total: 0, totalPages: 0 },
+        };
+        const settlements = { ...financial, dateRange, items: [] };
+        if (section === 'gmv') return gmv;
+        if (section === 'payment-health') return paymentHealth;
+        if (section === 'risk-alerts') return riskAlerts;
+        if (section === 'settlements') return settlements;
         if (section === 'merchant-activity') return this.activity(tx, query, range);
+        const activeMerchants = await tx.merchant.count({
+          where: { status: 'ACTIVE', createdAt: { lt: range.until } },
+        });
+        const metrics = {
+          dateRange,
+          activeMerchants: {
+            availability: 'available',
+            value: activeMerchants,
+            semantics:
+              'Current ACTIVE merchants created before the end of the selected UTC day; historical status changes are not reconstructed.',
+          },
+          platformGmv: financial,
+          totalTransactions: financial,
+          failedPaymentRate: financial,
+          openSupportTickets: unavailable('SUPPORT_SOURCE_NOT_CONFIGURED'),
+          pendingKyc: unavailable('KYC_REVIEW_SOURCE_NOT_CONFIGURED'),
+        };
+        if (section === 'metrics') return metrics;
         return {
           dateRange,
-          activeMerchants: await tx.merchant.count({
-            where: { status: 'ACTIVE', createdAt: { lt: range.until } },
-          }),
+          activeMerchants,
           registeredMerchants: await tx.merchant.count({
             where: { createdAt: { gte: range.from, lt: range.until } },
           }),
           financial,
-          support: unavailable('SUPPORT_SOURCE_NOT_CONFIGURED'),
-          kyc: unavailable('KYC_REVIEW_SOURCE_NOT_CONFIGURED'),
+          support: metrics.openSupportTickets,
+          kyc: metrics.pendingKyc,
           risk: unavailable('RISK_SOURCE_NOT_CONFIGURED'),
+          metrics,
+          gmv,
+          paymentHealth,
+          riskAlerts,
+          settlements,
+          environment: this.config.values.DATABASE_ENVIRONMENT,
         };
       },
     );
@@ -130,11 +140,17 @@ export class DashboardService {
     query: DashboardQueryDto,
     range: ReturnType<typeof dashboardRange>,
   ) {
+    const allowedActions = [
+      'MERCHANT_REGISTERED',
+      'BUSINESS_PROFILE_UPDATED',
+      ...(this.config.values.DATABASE_ENVIRONMENT !== 'production' ? ['DEMO_SEEDED'] : []),
+    ];
+    const selectedAction = query.status === 'REGISTERED' ? 'MERCHANT_REGISTERED' : query.status;
     const where = {
       action: {
-        in: query.status
-          ? [query.status === 'REGISTERED' ? 'MERCHANT_REGISTERED' : query.status]
-          : ['MERCHANT_REGISTERED', 'BUSINESS_PROFILE_UPDATED'],
+        in: selectedAction
+          ? allowedActions.filter((action) => action === selectedAction)
+          : allowedActions,
       },
       tenantId: { not: null },
       createdAt: { gte: range.from, lt: range.until },
@@ -156,7 +172,13 @@ export class DashboardService {
         id: row.id,
         merchantId: row.tenantId,
         name: row.merchant?.name ?? null,
-        status: row.action === 'MERCHANT_REGISTERED' ? 'REGISTERED' : 'BUSINESS_PROFILE_UPDATED',
+        status:
+          row.action === 'MERCHANT_REGISTERED'
+            ? 'REGISTERED'
+            : row.action === 'DEMO_SEEDED'
+              ? 'DEMO_SEEDED'
+              : 'BUSINESS_PROFILE_UPDATED',
+        isDemo: row.action === 'DEMO_SEEDED',
         plan: null,
         date: row.createdAt.toISOString(),
       })),

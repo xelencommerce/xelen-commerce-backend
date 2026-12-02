@@ -43,7 +43,7 @@ All paths below are prefixed by `/api/v1/auth`. Public means no bearer session; 
 | POST `/reset-password`      | Public: token, password, confirmPassword                                        | PASSWORD_CHANGED; all sessions invalidated                                   |
 | GET `/me`                   | Bearer                                                                          | Identity, current roles/permissions, memberships and intended dashboard path |
 
-Only AUTHENTICATED returns accessToken, tokenType=Bearer, expiresIn and csrfToken, plus HttpOnly cookies. Initial enrollment also returns recoveryCodes once. REAUTHENTICATED returns a short-lived reauthToken, never a new session. Client handling must branch on `status`. The backend navigation hint `/admin/master-dashboard` is an intended protected destination, not a production auth bypass or change to the existing frontend development-only preview route.
+Only AUTHENTICATED returns accessToken, tokenType=Bearer, expiresIn and csrfToken, plus HttpOnly cookies. Initial enrollment also returns recoveryCodes once. REAUTHENTICATED returns a short-lived reauthToken, never a new session. Client handling must branch on `status`. The backend navigation hint `/admin/master-dashboard` maps to the protected frontend `/admin` workspace. `/me` memberships retain tenantId, role and permissions and add nullable merchant `name` and `status`, read within separately verified tenant transactions. The browser cannot choose an unauthorized tenant.
 
 ## Merchant profile
 
@@ -53,19 +53,19 @@ GET/PATCH `/merchants/:merchantId/business-profile` requires bearer, active memb
 
 All seven GET endpoints under `/super-admin/dashboard/` require SUPER_ADMIN, `platform.dashboard.read`, and a TOTP-authenticated session. Each successful platform read is audited.
 
-| Endpoint            | Available data                                                                                      |
-| ------------------- | --------------------------------------------------------------------------------------------------- |
-| `overview`          | Real current-active and selected-period registered merchant counts; availability of missing domains |
-| `metrics`           | Active merchant KPI, explicit unavailable/null financial/support/KYC KPIs                           |
-| `gmv`               | Empty series, unavailable reason and requested currency (nullable)                                  |
-| `payment-health`    | Empty distribution and null refund/chargeback figures                                               |
-| `risk-alerts`       | Unavailable empty items with pagination                                                             |
-| `settlements`       | Unavailable empty records                                                                           |
-| `merchant-activity` | Real registration/business-profile audit events, tenant/name, timestamp, null plan                  |
+| Endpoint            | Available data                                                                                                                                                      |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `overview`          | Current-active and selected-period registered counts, environment, and nested metrics/gmv/paymentHealth/riskAlerts/settlements using the existing section contracts |
+| `metrics`           | Active merchant KPI, explicit unavailable/null financial/support/KYC KPIs                                                                                           |
+| `gmv`               | Empty series, unavailable reason and requested currency (nullable)                                                                                                  |
+| `payment-health`    | Empty distribution and null refund/chargeback figures                                                                                                               |
+| `risk-alerts`       | Unavailable empty items with pagination                                                                                                                             |
+| `settlements`       | Unavailable empty records                                                                                                                                           |
+| `merchant-activity` | Registration/profile audit events, tenant/name, timestamp, null plan, isDemo; nonproduction also includes labelled DEMO_SEEDED events                               |
 
 Shared query DTO: period=today|weekly|monthly|custom; custom requires start/end YYYY-MM-DD. Today is current UTC calendar day; weekly is trailing seven calendar days inclusive; monthly is trailing thirty days inclusive. Start/end are inclusive UTC days, implemented as `[start 00:00, day-after-end 00:00)`. Maximum range 366 days; nonexistent/reversed dates are rejected. Explicit dates with a non-custom period are rejected.
 
-Pagination: page 1–100000 (default 1), pageSize 1–100 (default 10), total, totalPages; zero results have totalPages=0. Merchant activity supports sort=date|name, direction=asc|desc, status=REGISTERED|BUSINESS_PROFILE_UPDATED. Stable UUID tie-breaker prevents ambiguous ordering. No arbitrary SQL column input is accepted. Currency is a requested uppercase three-letter code only; no conversion is performed. Client adapters for V1/collapsed/Bento should consume these same contracts and render unavailable/empty states rather than frontend mock totals. These contracts intentionally do not claim the frontend fixture status/plan data is authoritative.
+Pagination: page 1–100000 (default 1), pageSize 1–100 (default 10), total, totalPages; zero results have totalPages=0. Merchant activity supports sort=date|name, direction=asc|desc, status=REGISTERED|BUSINESS_PROFILE_UPDATED|DEMO_SEEDED. Production always excludes DEMO_SEEDED; filtering it returns an empty result. Stable UUID tie-breaker prevents ambiguous ordering. No arbitrary SQL column input is accepted. Currency is a requested uppercase three-letter code only; no conversion is performed. The initial frontend dashboard makes two requests: overview and paginated merchant-activity. Separate section endpoints remain compatible. Missing values are rendered unavailable, not replaced with mock totals.
 
 ### Financial definitions and unresolved decisions
 

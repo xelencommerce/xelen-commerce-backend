@@ -3634,7 +3634,41 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/MerchantProfileResponseDto"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "required": [
+                        "requestId"
+                      ],
+                      "properties": {
+                        "requestId": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
           },
           "400": {
             "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
@@ -3762,7 +3796,41 @@
         },
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/BusinessProfileResponseDto"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "required": [
+                        "requestId"
+                      ],
+                      "properties": {
+                        "requestId": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
           },
           "400": {
             "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
@@ -3960,7 +4028,8 @@
               "type": "string",
               "enum": [
                 "REGISTERED",
-                "BUSINESS_PROFILE_UPDATED"
+                "BUSINESS_PROFILE_UPDATED",
+                "DEMO_SEEDED"
               ]
             }
           },
@@ -4209,7 +4278,8 @@
               "type": "string",
               "enum": [
                 "REGISTERED",
-                "BUSINESS_PROFILE_UPDATED"
+                "BUSINESS_PROFILE_UPDATED",
+                "DEMO_SEEDED"
               ]
             }
           },
@@ -4458,7 +4528,8 @@
               "type": "string",
               "enum": [
                 "REGISTERED",
-                "BUSINESS_PROFILE_UPDATED"
+                "BUSINESS_PROFILE_UPDATED",
+                "DEMO_SEEDED"
               ]
             }
           },
@@ -4707,7 +4778,8 @@
               "type": "string",
               "enum": [
                 "REGISTERED",
-                "BUSINESS_PROFILE_UPDATED"
+                "BUSINESS_PROFILE_UPDATED",
+                "DEMO_SEEDED"
               ]
             }
           },
@@ -4956,7 +5028,8 @@
               "type": "string",
               "enum": [
                 "REGISTERED",
-                "BUSINESS_PROFILE_UPDATED"
+                "BUSINESS_PROFILE_UPDATED",
+                "DEMO_SEEDED"
               ]
             }
           },
@@ -5205,7 +5278,8 @@
               "type": "string",
               "enum": [
                 "REGISTERED",
-                "BUSINESS_PROFILE_UPDATED"
+                "BUSINESS_PROFILE_UPDATED",
+                "DEMO_SEEDED"
               ]
             }
           },
@@ -5454,7 +5528,8 @@
               "type": "string",
               "enum": [
                 "REGISTERED",
-                "BUSINESS_PROFILE_UPDATED"
+                "BUSINESS_PROFILE_UPDATED",
+                "DEMO_SEEDED"
               ]
             }
           },
@@ -6182,6 +6257,18 @@
       "MembershipResponseDto": {
         "type": "object",
         "properties": {
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "ACTIVE",
+              "SUSPENDED"
+            ]
+          },
           "tenantId": {
             "type": "string",
             "format": "uuid"
@@ -6197,6 +6284,8 @@
           }
         },
         "required": [
+          "name",
+          "status",
           "tenantId",
           "role",
           "permissions"
@@ -6264,6 +6353,82 @@
           "mfaVerified",
           "emailVerified",
           "mfaMethod"
+        ]
+      },
+      "BusinessProfileResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tenantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "businessName": {
+            "type": "string"
+          },
+          "industry": {
+            "type": "string"
+          },
+          "otherIndustry": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "tenantId",
+          "businessName",
+          "industry",
+          "otherIndustry",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "MerchantProfileResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "ACTIVE",
+              "SUSPENDED"
+            ]
+          },
+          "profile": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BusinessProfileResponseDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "status",
+          "profile"
         ]
       },
       "BusinessProfileDto": {
@@ -6386,41 +6551,6 @@
         "required": [
           "availability",
           "value"
-        ]
-      },
-      "OverviewResponseDto": {
-        "type": "object",
-        "properties": {
-          "dateRange": {
-            "$ref": "#/components/schemas/DateRangeResponseDto"
-          },
-          "activeMerchants": {
-            "type": "number"
-          },
-          "registeredMerchants": {
-            "type": "number"
-          },
-          "financial": {
-            "$ref": "#/components/schemas/FinancialResponseDto"
-          },
-          "support": {
-            "$ref": "#/components/schemas/MetricResponseDto"
-          },
-          "kyc": {
-            "$ref": "#/components/schemas/MetricResponseDto"
-          },
-          "risk": {
-            "$ref": "#/components/schemas/MetricResponseDto"
-          }
-        },
-        "required": [
-          "dateRange",
-          "activeMerchants",
-          "registeredMerchants",
-          "financial",
-          "support",
-          "kyc",
-          "risk"
         ]
       },
       "MetricsResponseDto": {
@@ -6671,6 +6801,70 @@
           "items"
         ]
       },
+      "OverviewResponseDto": {
+        "type": "object",
+        "properties": {
+          "dateRange": {
+            "$ref": "#/components/schemas/DateRangeResponseDto"
+          },
+          "activeMerchants": {
+            "type": "number"
+          },
+          "registeredMerchants": {
+            "type": "number"
+          },
+          "financial": {
+            "$ref": "#/components/schemas/FinancialResponseDto"
+          },
+          "support": {
+            "$ref": "#/components/schemas/MetricResponseDto"
+          },
+          "kyc": {
+            "$ref": "#/components/schemas/MetricResponseDto"
+          },
+          "risk": {
+            "$ref": "#/components/schemas/MetricResponseDto"
+          },
+          "metrics": {
+            "$ref": "#/components/schemas/MetricsResponseDto"
+          },
+          "gmv": {
+            "$ref": "#/components/schemas/GmvResponseDto"
+          },
+          "paymentHealth": {
+            "$ref": "#/components/schemas/PaymentHealthResponseDto"
+          },
+          "riskAlerts": {
+            "$ref": "#/components/schemas/RiskPageResponseDto"
+          },
+          "settlements": {
+            "$ref": "#/components/schemas/SettlementsResponseDto"
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "local",
+              "staging",
+              "production"
+            ]
+          }
+        },
+        "required": [
+          "dateRange",
+          "activeMerchants",
+          "registeredMerchants",
+          "financial",
+          "support",
+          "kyc",
+          "risk",
+          "metrics",
+          "gmv",
+          "paymentHealth",
+          "riskAlerts",
+          "settlements",
+          "environment"
+        ]
+      },
       "MerchantActivityResponseDto": {
         "type": "object",
         "properties": {
@@ -6690,13 +6884,17 @@
             "type": "string",
             "enum": [
               "REGISTERED",
-              "BUSINESS_PROFILE_UPDATED"
+              "BUSINESS_PROFILE_UPDATED",
+              "DEMO_SEEDED"
             ]
           },
           "plan": {
             "type": "string",
             "nullable": true,
             "description": "Subscription source is not integrated."
+          },
+          "isDemo": {
+            "type": "boolean"
           },
           "date": {
             "type": "string",
@@ -6709,6 +6907,7 @@
           "name",
           "status",
           "plan",
+          "isDemo",
           "date"
         ]
       },

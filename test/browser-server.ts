@@ -1,7 +1,9 @@
 /** Isolated browser-test fixture server. Never imported by application or production entry points. */
 import 'reflect-metadata';
 import 'dotenv/config';
-import { Controller, Get, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Post, Query } from '@nestjs/common';
+import pg from 'pg';
+import { seedStagingFixtures } from '../scripts/staging-fixtures.js';
 import { Test } from '@nestjs/testing';
 import { DatabaseService } from '../src/infrastructure/database/database.service.js';
 import { AppModule } from '../src/app.module.js';
@@ -28,6 +30,15 @@ Object.assign(process.env, {
   DOCS_ENABLED: 'false',
   AUTH_PROXY_SECRET: '',
 });
+const operator = new pg.Client({ connectionString: process.env.TEST_MIGRATION_DATABASE_URL });
+await operator.connect();
+await seedStagingFixtures(operator);
+process.once('SIGTERM', () => {
+  void operator.end();
+});
+process.once('SIGINT', () => {
+  void operator.end();
+});
 const inbox = new Map<string, { purpose: string; token: string }[]>();
 const fixtureDelivery = {
   requireEmail() {},
@@ -50,6 +61,22 @@ class TestInbox {
     private readonly outbox: EmailOutboxService,
     private readonly db: DatabaseService,
   ) {}
+  @Public()
+  @Post('platform-role')
+  async platformRole(@Body('email') email: string) {
+    if (
+      typeof email !== 'string' ||
+      !/^workspace-operator-[0-9a-f-]{36}@example\.test$/.test(email)
+    )
+      throw new ApiError(403, 'FIXTURE_ONLY', 'Fixture account required.');
+    // Only an isolated, newly registered test identity; real email verification and TOTP still follow.
+    const result = await operator.query(
+      'INSERT INTO "UserRole" ("userId","roleId") SELECT u.id,r.id FROM "User" u CROSS JOIN "Role" r WHERE u.email=$1 AND u.status=$2 AND u."emailVerifiedAt" IS NULL AND r.name=$3 ON CONFLICT DO NOTHING',
+      [email, 'PENDING', 'SUPER_ADMIN'],
+    );
+    if (!result.rowCount) throw new ApiError(403, 'FIXTURE_ONLY', 'New fixture account required.');
+    return { status: 'FIXTURE_ROLE_ASSIGNED' };
+  }
   @Public()
   @Post('reset-limits')
   async resetLimits() {

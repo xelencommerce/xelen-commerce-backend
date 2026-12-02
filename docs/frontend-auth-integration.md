@@ -24,9 +24,9 @@ A controlled staging registration was submitted through the browser. Brevo accep
 
 ## Scope and security
 
-Only authentication and reusable transport are integrated. Public signup cannot assign platform roles. Email verification precedes required MFA; no password-only session is accepted. Refresh tokens are HttpOnly, access tokens are memory-only, and browser-persisted auth coordination values are a non-sensitive logout-pending marker and a per-tab non-secret signup-flow UUID. Backend roles, permissions, memberships, RLS and session revocation remain authoritative.
+Authentication, authorized dashboard reads and merchant business-profile GET/PATCH are integrated. Public signup cannot assign platform roles. Email verification precedes required MFA; no password-only session is accepted. Refresh tokens are HttpOnly, access tokens are memory-only, and browser-persisted auth coordination values are a non-sensitive logout-pending marker and a per-tab non-secret signup-flow UUID. Backend roles, permissions, memberships, RLS and session revocation remain authoritative.
 
-Business onboarding, uploads and dashboard data remain unintegrated. Existing workspace pages are guarded placeholders; approved design previews remain development-only. MFA settings/removal/regeneration are deferred until settings screens are approved.
+The protected `/admin` route and `/admin/master-dashboard` alias use the existing V1 design with real supported counts and audit activity. `/merchant` displays verified identity, authorized memberships and an editable business profile. Business onboarding previews and uploads remain isolated from normal registration. The old dashboard preview route is removed in every build. Bento/reference fixtures are only imported by component tests. MFA settings/removal/regeneration are deferred until settings screens are approved.
 
 ## Signup continuation and browser origins
 
@@ -34,7 +34,7 @@ New signup email links confirm verification on the link device. The original Che
 
 Use Vite development at localhost:5173 and production preview at localhost:4173; never replace development with preview on the same port. Old tabs can otherwise request dev /src asset URLs from the production SPA and receive HTML. The original email SVG remains bundled locally. Set FRONTEND_URL to the actual frontend origin and allow exact origins in backend CORS. Real phone testing requires reachable HTTPS staging frontend/backend URLs: localhost on a phone addresses that phone. Vercel/Render deployment and physical-device testing remain separate from local browser-context tests.
 
-Apply the additive registration migration first, restart the backend, then serve the compatible frontend. The Vercel auth-only proxy accepts only UUID status GET and claim POST routes and forwards the signup cookie alongside existing refresh/CSRF cookies. No dashboard or business paths are added.
+Apply the additive registration migration first, restart the backend, then serve the compatible frontend. The same-origin proxy accepts the existing auth routes, exact dashboard GET endpoints and UUID-scoped business-profile GET/PATCH only. Dashboard query parameters are allowlisted; the internal rewrite path is never forwarded as a query argument. Cookie, Origin, CSRF, timeout, header and no-store protections remain intact.
 
 ## Continuation verification — 1 December 2026
 

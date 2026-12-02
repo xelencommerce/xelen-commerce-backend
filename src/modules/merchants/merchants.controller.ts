@@ -3,7 +3,12 @@ import { ApiBearerAuth, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger'
 import type { Request } from 'express';
 import { CurrentTenant, Permissions, TenantRequired } from '../../common/decorators/access.js';
 import type { TenantContext } from '../../types/auth.js';
-import { BusinessProfileDto } from './dto/business-profile.dto.js';
+import {
+  BusinessProfileDto,
+  BusinessProfileResponseDto,
+  MerchantProfileResponseDto,
+} from './dto/business-profile.dto.js';
+import { ApiSuccess } from '../../common/decorators/api-success.js';
 import { TenantProfileRepository } from './tenant-profile.repository.js';
 @ApiTags('Merchant onboarding')
 @ApiBearerAuth()
@@ -18,6 +23,7 @@ import { TenantProfileRepository } from './tenant-profile.repository.js';
 export class MerchantsController {
   constructor(private readonly profiles: TenantProfileRepository) {}
   @Get()
+  @ApiSuccess(MerchantProfileResponseDto)
   @Permissions('merchant.profile.read')
   @ApiOperation({
     summary: 'Read the authorized merchant business profile with database RLS enforcement.',
@@ -26,6 +32,7 @@ export class MerchantsController {
     return this.profiles.get(tenant);
   }
   @Patch()
+  @ApiSuccess(BusinessProfileResponseDto)
   @Permissions('merchant.profile.update')
   @ApiOperation({
     summary:

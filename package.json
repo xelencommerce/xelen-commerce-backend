@@ -42,7 +42,8 @@
     "db:studio:staging": "node scripts/db-profile.mjs staging studio",
     "neon:database": "node scripts/neon-database.mjs",
     "test:cloud:staging": "NODE_OPTIONS=--experimental-vm-modules jest --config jest.cloud.config.mjs --runInBand",
-    "test:browser:serve": "prisma generate && tsc -p tsconfig.browser-test.json && node .local/browser-build/test/browser-server.js"
+    "test:browser:serve": "prisma generate && tsc -p tsconfig.browser-test.json && node .local/browser-build/test/browser-server.js",
+    "db:seed:staging": "tsx scripts/seed-staging.mjs"
   },
   "dependencies": {
     "@nestjs/common": "^12.6.3",

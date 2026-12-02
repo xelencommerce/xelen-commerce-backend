@@ -98,6 +98,8 @@ export class RecoveryResponseDto {
   @ApiProperty({ type: [String] }) recoveryCodes!: string[];
 }
 export class MembershipResponseDto {
+  @ApiProperty({ type: String, nullable: true }) name!: string | null;
+  @ApiProperty({ enum: ['PENDING', 'ACTIVE', 'SUSPENDED'] }) status!: string;
   @ApiProperty({ format: 'uuid' }) tenantId!: string;
   @ApiProperty() role!: string;
   @ApiProperty({ type: [String] }) permissions!: string[];

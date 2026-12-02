@@ -16,6 +16,7 @@ import { EmailOutboxService } from '../../src/infrastructure/email/email-outbox.
 import { DeliveryService } from '../../src/infrastructure/email/delivery.service.js';
 import { PasswordService } from '../../src/modules/auth/password.service.js';
 import { RateLimiter } from '../../src/infrastructure/database/rate-limiter.service.js';
+import { seedStagingFixtures, stagingFixtures } from '../../scripts/staging-fixtures.js';
 
 class TestDelivery {
   failEmail = false;
@@ -400,9 +401,16 @@ describe('PostgreSQL-backed security and API integration', () => {
     await post('/auth/mfa/challenge')
       .send({ challengeToken: flow.challengeToken, method: 'TOTP' })
       .expect(200);
-    // The enrollment counter was already consumed; the same TOTP is rejected across challenges.
+    // Pin a consumed counter explicitly; enrollment may have crossed a 30-second boundary.
+    const consumedAt = Date.now();
+    const consumedCode = merchantA.totp!.generate({ timestamp: consumedAt });
+    await admin.query('UPDATE "MfaMethod" SET "lastCounter"=$1 WHERE "userId"=$2 AND kind=$3', [
+      Math.floor(consumedAt / 30000),
+      merchantA.id,
+      'TOTP',
+    ]);
     await post('/auth/mfa/verify')
-      .send({ challengeToken: flow.challengeToken, code: merchantA.totp!.generate() })
+      .send({ challengeToken: flow.challengeToken, code: consumedCode })
       .expect(401);
     await allowNewTotp(merchantA);
     const valid = await post('/auth/mfa/verify')
@@ -1061,5 +1069,91 @@ describe('PostgreSQL-backed security and API integration', () => {
     await post('/auth/mfa/totp/setup')
       .send({ challengeToken: candidate.challengeToken })
       .expect(401);
+  });
+  test('aggregated overview matches section contracts and membership names respect tenant policies', async () => {
+    const overview = await get('/super-admin/dashboard/overview', superAdmin).expect(200);
+    const metrics = await get('/super-admin/dashboard/metrics', superAdmin).expect(200);
+    expect(overview.body.data.metrics).toEqual(metrics.body.data);
+    expect(overview.body.data.gmv).toEqual(
+      (await get('/super-admin/dashboard/gmv', superAdmin).expect(200)).body.data,
+    );
+    expect(overview.body.data.paymentHealth).toEqual(
+      (await get('/super-admin/dashboard/payment-health', superAdmin).expect(200)).body.data,
+    );
+    expect(overview.body.data.riskAlerts).toEqual(
+      (await get('/super-admin/dashboard/risk-alerts', superAdmin).expect(200)).body.data,
+    );
+    expect(overview.body.data.settlements).toEqual(
+      (await get('/super-admin/dashboard/settlements', superAdmin).expect(200)).body.data,
+    );
+    const merchant = await loginTotp(merchantA);
+    const me = await get('/auth/me', merchant).expect(200);
+    expect(me.body.data.memberships).toHaveLength(1);
+    expect(me.body.data.memberships[0]).toMatchObject({
+      tenantId: merchant.tenantId,
+      name: expect.any(String),
+      status: 'ACTIVE',
+    });
+    expect(
+      me.body.data.memberships.some(
+        (item: { tenantId: string }) => item.tenantId === merchantB.tenantId,
+      ),
+    ).toBe(false);
+  });
+  test('staging fixture data is labelled, idempotent, isolated from accounts, and detects collisions', async () => {
+    const usersBefore = await db.user.count();
+    const membershipsBefore = await admin.query(
+      'SELECT count(*)::int AS count FROM "MerchantMembership"',
+    );
+    expect(await seedStagingFixtures(admin)).toEqual({ inserted: 12, existing: 0, total: 12 });
+    const before = await admin.query(
+      'SELECT id,name,status,"createdAt","updatedAt" FROM "Merchant" WHERE id = ANY($1::uuid[]) ORDER BY id',
+      [stagingFixtures.map((item) => item.id)],
+    );
+    expect(await seedStagingFixtures(admin)).toEqual({ inserted: 0, existing: 12, total: 12 });
+    const after = await admin.query(
+      'SELECT id,name,status,"createdAt","updatedAt" FROM "Merchant" WHERE id = ANY($1::uuid[]) ORDER BY id',
+      [stagingFixtures.map((item) => item.id)],
+    );
+    expect(after.rows).toEqual(before.rows);
+    expect(await db.user.count()).toBe(usersBefore);
+    expect(
+      (await admin.query('SELECT count(*)::int AS count FROM "MerchantMembership"')).rows,
+    ).toEqual(membershipsBefore.rows);
+    const activity = await get(
+      '/super-admin/dashboard/merchant-activity?status=DEMO_SEEDED&pageSize=10',
+      superAdmin,
+    ).expect(200);
+    expect(activity.body.data.pagination).toMatchObject({ total: 12, totalPages: 2 });
+    expect(
+      activity.body.data.items.every(
+        (item: { isDemo: boolean; plan: string | null }) => item.isDemo && item.plan === null,
+      ),
+    ).toBe(true);
+    const values = app.get(Configuration).values;
+    const environment = values.DATABASE_ENVIRONMENT;
+    try {
+      values.DATABASE_ENVIRONMENT = 'production';
+      expect(
+        (
+          await get(
+            '/super-admin/dashboard/merchant-activity?status=DEMO_SEEDED',
+            superAdmin,
+          ).expect(200)
+        ).body.data.items,
+      ).toEqual([]);
+    } finally {
+      values.DATABASE_ENVIRONMENT = environment;
+    }
+    const fixture = stagingFixtures[0]!;
+    await admin.query('UPDATE "Merchant" SET name=$1 WHERE id=$2', [
+      'Changed existing fixture',
+      fixture.id,
+    ]);
+    await expect(seedStagingFixtures(admin)).rejects.toThrow('Fixture ID collision');
+    expect(
+      (await admin.query('SELECT name FROM "Merchant" WHERE id=$1', [fixture.id])).rows[0].name,
+    ).toBe('Changed existing fixture');
+    await admin.query('UPDATE "Merchant" SET name=$1 WHERE id=$2', [fixture.name, fixture.id]);
   });
 });

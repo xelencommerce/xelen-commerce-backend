@@ -63,3 +63,5 @@ Neon integration adds `@neon/config` 1.14.8 for the PostgreSQL-only policy file;
 | typescript-eslint      | 8.74.0  |
 
 Patched transitive overrides: `effect@3.22.5`, `glob@14.0.6`, `minimatch@11.0.9`. Tests, coverage discovery, Prisma generation/migrations and build verify compatibility. No BullMQ, AWS SDK, payment SDK or unused Nest configuration package is installed.
+
+Workspace integration adds no dependencies. Both lockfiles update the existing transitive `cross-spawn` to 7.1.2, addressing [GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m). The runtime architecture and direct dependency ranges remain unchanged.

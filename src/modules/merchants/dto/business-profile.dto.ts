@@ -37,3 +37,19 @@ export class BusinessProfileDto {
   @MaxLength(1000)
   otherIndustry?: string;
 }
+export class BusinessProfileResponseDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ format: 'uuid' }) tenantId!: string;
+  @ApiProperty() businessName!: string;
+  @ApiProperty() industry!: string;
+  @ApiProperty({ type: String, nullable: true }) otherIndustry!: string | null;
+  @ApiProperty({ format: 'date-time' }) createdAt!: string;
+  @ApiProperty({ format: 'date-time' }) updatedAt!: string;
+}
+export class MerchantProfileResponseDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ type: String, nullable: true }) name!: string | null;
+  @ApiProperty({ enum: ['PENDING', 'ACTIVE', 'SUSPENDED'] }) status!: string;
+  @ApiProperty({ type: BusinessProfileResponseDto, nullable: true })
+  profile!: BusinessProfileResponseDto | null;
+}

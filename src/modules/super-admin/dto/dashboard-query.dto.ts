@@ -41,10 +41,10 @@ export class DashboardQueryDto {
   @IsOptional()
   @IsIn(['asc', 'desc'])
   direction: 'asc' | 'desc' = 'desc';
-  @ApiPropertyOptional({ enum: ['REGISTERED', 'BUSINESS_PROFILE_UPDATED'] })
+  @ApiPropertyOptional({ enum: ['REGISTERED', 'BUSINESS_PROFILE_UPDATED', 'DEMO_SEEDED'] })
   @IsOptional()
-  @IsIn(['REGISTERED', 'BUSINESS_PROFILE_UPDATED'])
-  status?: 'REGISTERED' | 'BUSINESS_PROFILE_UPDATED';
+  @IsIn(['REGISTERED', 'BUSINESS_PROFILE_UPDATED', 'DEMO_SEEDED'])
+  status?: 'REGISTERED' | 'BUSINESS_PROFILE_UPDATED' | 'DEMO_SEEDED';
   @ApiPropertyOptional({
     example: 'USD',
     description:
