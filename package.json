@@ -24,6 +24,7 @@
     "local:init": "tsx scripts/local-init.ts",
     "local:postgres": "tsx scripts/local-postgres.ts",
     "admin:create": "npm run build && node dist/scripts/create-admin.js",
+    "admin:convert:staging": "tsx scripts/convert-admin-staging.mjs",
     "auth:cleanup": "npm run build && node dist/scripts/cleanup.js",
     "openapi": "npm run build && node dist/scripts/openapi.js",
     "local:docker": "tsx scripts/docker-env.ts",

@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import 'dotenv/config';
 import { randomBytes, randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { Test } from '@nestjs/testing';
 import type { INestApplication } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
@@ -17,6 +18,7 @@ import { DeliveryService } from '../../src/infrastructure/email/delivery.service
 import { PasswordService } from '../../src/modules/auth/password.service.js';
 import { RateLimiter } from '../../src/infrastructure/database/rate-limiter.service.js';
 import { seedStagingFixtures, stagingFixtures } from '../../scripts/staging-fixtures.js';
+import { convertMerchantToSuperAdmin } from '../../scripts/convert-admin-account.js';
 
 class TestDelivery {
   failEmail = false;
@@ -1099,6 +1101,155 @@ describe('PostgreSQL-backed security and API integration', () => {
         (item: { tenantId: string }) => item.tenantId === merchantB.tenantId,
       ),
     ).toBe(false);
+  });
+  test('explicit operator conversion preserves identity and business data, revokes access, and requires fresh TOTP', async () => {
+    const identity = await registerTotp();
+    const recoveryCode = identity.recoveryCodes[0];
+    await request(app.getHttpServer())
+      .patch(`${prefix}/merchants/${identity.tenantId}/business-profile`)
+      .auth(identity.access, { type: 'bearer' })
+      .send({
+        businessName: 'Preserved business',
+        industry: 'Other',
+        otherIndustry: 'Conversion fixture',
+      })
+      .expect(200);
+    const previousFlow = await loginFlow(identity);
+    const userBefore = await db.user.findUniqueOrThrow({ where: { id: identity.id } });
+    const methodBefore = await db.mfaMethod.findMany({ where: { userId: identity.id } });
+    const recoveryBefore = await db.recoveryCode.findMany({
+      where: { userId: identity.id },
+      orderBy: { id: 'asc' },
+    });
+    const businessBefore = await admin.query('SELECT * FROM "Merchant" WHERE id=$1', [
+      identity.tenantId,
+    ]);
+    const profileBefore = await admin.query('SELECT * FROM "BusinessProfile" WHERE "tenantId"=$1', [
+      identity.tenantId,
+    ]);
+    const result = await convertMerchantToSuperAdmin(admin, identity.email, identity.id);
+    expect(result).toMatchObject({
+      status: 'CONVERTED',
+      revokedMemberships: 1,
+      revokedSessions: 1,
+    });
+    expect(
+      isDeepStrictEqual(
+        await db.user.findUniqueOrThrow({ where: { id: identity.id } }),
+        userBefore,
+      ),
+    ).toBe(true);
+    expect(
+      isDeepStrictEqual(
+        await db.mfaMethod.findMany({ where: { userId: identity.id } }),
+        methodBefore,
+      ),
+    ).toBe(true);
+    expect(
+      isDeepStrictEqual(
+        await db.recoveryCode.findMany({ where: { userId: identity.id }, orderBy: { id: 'asc' } }),
+        recoveryBefore,
+      ),
+    ).toBe(true);
+    expect(
+      (await admin.query('SELECT * FROM "Merchant" WHERE id=$1', [identity.tenantId])).rows,
+    ).toEqual(businessBefore.rows);
+    expect(
+      (
+        await admin.query('SELECT * FROM "BusinessProfile" WHERE "tenantId"=$1', [
+          identity.tenantId,
+        ])
+      ).rows,
+    ).toEqual(profileBefore.rows);
+    expect(
+      (
+        await admin.query('SELECT status FROM "MerchantMembership" WHERE "userId"=$1', [
+          identity.id,
+        ])
+      ).rows,
+    ).toEqual([{ status: 'REVOKED' }]);
+    await get('/auth/me', identity).expect(401);
+    await post('/auth/refresh')
+      .set('Cookie', identity.cookies)
+      .set('Origin', origin)
+      .set('X-CSRF-Token', identity.csrf)
+      .send({})
+      .expect(401);
+    await post('/auth/mfa/challenge')
+      .send({ challengeToken: previousFlow.challengeToken, method: 'TOTP' })
+      .expect(401);
+    await loginTotp(identity);
+    const me = await get('/auth/me', identity).expect(200);
+    expect(me.body.data).toMatchObject({
+      roles: ['SUPER_ADMIN'],
+      permissions: ['platform.dashboard.read'],
+      memberships: [],
+      dashboard: '/admin/master-dashboard',
+      mfaMethod: 'TOTP',
+      emailVerified: true,
+    });
+    await get('/super-admin/dashboard/overview', identity).expect(200);
+    await get(`/merchants/${identity.tenantId}/business-profile`, identity).expect(404);
+    const events = await admin.query(
+      'SELECT action,"actorId" FROM "AuditLog" WHERE "requestId"=$1 ORDER BY action',
+      [result.requestId],
+    );
+    expect(events.rows).toEqual([
+      { action: 'MERCHANT_MEMBERSHIP_REVOKED_BY_OPERATOR', actorId: null },
+      { action: 'SUPER_ADMIN_GRANTED_BY_OPERATOR', actorId: null },
+    ]);
+    expect(await convertMerchantToSuperAdmin(admin, identity.email, identity.id)).toEqual({
+      status: 'ALREADY_SUPER_ADMIN',
+      revokedMemberships: 0,
+      revokedSessions: 0,
+    });
+    await get('/auth/me', identity).expect(200);
+    expect(
+      (
+        await admin.query('SELECT count(*)::int AS count FROM "AuditLog" WHERE "requestId"=$1', [
+          result.requestId,
+        ])
+      ).rows[0].count,
+    ).toBe(2);
+    const recoveryFlow = await loginFlow(identity);
+    await post('/auth/mfa/challenge')
+      .send({ challengeToken: recoveryFlow.challengeToken, method: 'RECOVERY' })
+      .expect(200);
+    const recovered = await post('/auth/mfa/verify')
+      .send({ challengeToken: recoveryFlow.challengeToken, code: recoveryCode })
+      .expect(200);
+    await get('/super-admin/dashboard/overview', { ...identity, ...issued(recovered) }).expect(403);
+  });
+  test('operator conversion fails closed for mismatched identity, unverified email or missing authenticator', async () => {
+    const identity = await registerTotp();
+    await expect(convertMerchantToSuperAdmin(admin, identity.email, randomUUID())).rejects.toThrow(
+      'must match exactly',
+    );
+    await admin.query('UPDATE "User" SET "emailVerifiedAt"=NULL WHERE id=$1', [identity.id]);
+    await expect(convertMerchantToSuperAdmin(admin, identity.email, identity.id)).rejects.toThrow(
+      'must match exactly',
+    );
+    await admin.query('UPDATE "User" SET "emailVerifiedAt"=now() WHERE id=$1', [identity.id]);
+    await admin.query('DELETE FROM "MfaMethod" WHERE "userId"=$1', [identity.id]);
+    await expect(convertMerchantToSuperAdmin(admin, identity.email, identity.id)).rejects.toThrow(
+      'confirmed authenticator',
+    );
+    expect(
+      (
+        await admin.query('SELECT status FROM "MerchantMembership" WHERE "userId"=$1', [
+          identity.id,
+        ])
+      ).rows,
+    ).toEqual([{ status: 'ACTIVE' }]);
+    expect(await db.userRole.count({ where: { userId: identity.id } })).toBe(0);
+    expect(
+      (
+        await admin.query(
+          'SELECT count(*)::int AS count FROM "AuditLog" WHERE "entityId"=$1 AND action=$2',
+          [identity.id, 'SUPER_ADMIN_GRANTED_BY_OPERATOR'],
+        )
+      ).rows[0].count,
+    ).toBe(0);
   });
   test('staging fixture data is labelled, idempotent, isolated from accounts, and detects collisions', async () => {
     const usersBefore = await db.user.count();
