@@ -1,5 +1,7 @@
 # Loading and workspace integration
 
+Current dashboard presentation: the approved follow-up uses fixed frontend Figma figures and a compact V1/Bento layout switch. The previous live-dashboard presentation below is historical. Authentication and Merchant profile integration remain real. The source selector/banner and unfinished database demo endpoints/seed integration have been removed. No new migration or seed is applied to Neon for this revision.
+
 The existing frontend now renders a protected V1 Super Admin dashboard and a Merchant account/business-profile home. All authorization, MFA, membership and RLS checks remain server-enforced. No production database changes or schema migration are required for this milestone.
 
 ## Requests and ownership
@@ -45,3 +47,11 @@ The previous dashboard preview URL is removed in development and production. Ben
 - Desktop/mobile screenshots were visually inspected under the adjacent frontend's local `test-results/`: loading-overlay, merchant-workspace, admin-expanded and admin-workspace. Auth composition/marketing animation is preserved. Missing-source states intentionally differ from the original illustrative financial cards; full Figma pixel verification is not claimed.
 
 Local frontend remains at http://localhost:5173 with the Neon staging API on port 4001. Sign in with an authorized account and complete MFA to reach its workspace. Production hosting/proxy/cookie verification, original unavailable business sources and remaining full-resolution Figma review are outside this milestone. README files remain ignored and local; no commit, push or deployment was performed.
+
+## Fixed Figma presentation follow-up
+
+The frontend now uses Admin-owned static fixtures behind a replaceable data-source boundary. It makes zero dashboard HTTP requests and no database writes. A small Sample data tag replaces the staging banner; the compact List/Grid control switches V1 and Bento via URL state while preserving independent sidebar and date selections. Dates change selection only, and values remain fixed until real dashboard integration is approved. Existing live REST contracts remain available but unconsumed by this page.
+
+The abandoned design-demo HTTP modules and staging seed extension were removed. Migration 202612030001_dashboard_design_demo and its inert Prisma model are retained because the migration was already applied to isolated xelen_test. Its history/checksum must not be rewritten. This revision does not roll it out to Neon or seed new financial/design records; any later database retirement requires a reviewed follow-up. Existing staging fixtures, memberships and the authorized Super Admin account are unchanged.
+
+A local timestamp regression was traced to the installed Prisma pg adapter interpreting non-UTC sessions incorrectly. Runtime connections now set TimeZone=UTC in startup options, retaining TLS and tenant-local RLS settings. Tests assert both the connection timezone and an absolute UTC boundary binding. No stored dates are rewritten. This configuration is consistent with the [Prisma adapter issue](https://github.com/prisma/orm/issues/28629) and [Neon's supported timezone startup parameter](https://github.com/neondatabase/website/blob/main/content/docs/connect/connection-errors.md).

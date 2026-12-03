@@ -233,6 +233,15 @@ describe('PostgreSQL-backed security and API integration', () => {
   });
 
   test('readiness, OpenAPI, request IDs, validation, payload limits, JSON and safe errors', async () => {
+    const timezone = await db.$queryRaw<
+      { zone: string }[]
+    >`SELECT current_setting('TimeZone') AS zone`;
+    expect(timezone[0]?.zone).toBe('UTC');
+    const instant = new Date('2026-12-02T00:30:00Z');
+    const bound = await db.$queryRaw<
+      { utc: string }[]
+    >`SELECT to_char(${instant}::timestamptz AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI') AS utc`;
+    expect(bound[0]?.utc).toBe('2026-12-02 00:30');
     expect((await get('/health/ready').expect(200)).body.data).toEqual({
       status: 'ready',
       database: 'ready',

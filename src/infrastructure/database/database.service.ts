@@ -15,6 +15,8 @@ export class DatabaseService extends PrismaClient implements OnModuleInit, OnMod
         connectionTimeoutMillis: config.values.DB_CONNECT_TIMEOUT_MS,
         idleTimeoutMillis: 30000,
         enableChannelBinding: true,
+        // Prisma's pg adapter requires UTC sessions for offset-safe timestamptz bindings/reads.
+        options: '-c TimeZone=UTC',
       }),
     });
   }

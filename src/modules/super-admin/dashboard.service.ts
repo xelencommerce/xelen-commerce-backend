@@ -7,7 +7,10 @@ import {
 import { ApiError } from '../../common/exceptions/api-error.js';
 import type { AuthenticatedUser } from '../../types/auth.js';
 import type { DashboardQueryDto } from './dto/dashboard-query.dto.js';
-export function dashboardRange(query: DashboardQueryDto, now = new Date()) {
+export function dashboardRange(
+  query: Pick<DashboardQueryDto, 'period' | 'start' | 'end'>,
+  now = new Date(),
+) {
   const today = now.toISOString().slice(0, 10);
   const end = query.period === 'custom' ? query.end : today;
   const startDate = new Date(`${today}T00:00:00Z`);

@@ -26,7 +26,13 @@ try {
   if (!client.connection.stream.encrypted || !client.connection.stream.authorized)
     throw new Error('Verified Neon TLS is required.');
   const result = await seedStagingFixtures(client);
-  console.log(JSON.stringify({ environment: 'staging', branch: values.NEON_BRANCH_ID, ...result }));
+  console.log(
+    JSON.stringify({
+      environment: 'staging',
+      branch: values.NEON_BRANCH_ID,
+      ...result,
+    }),
+  );
 } catch (error) {
   console.error(
     'Staging fixtures failed. Existing accounts, memberships, and authentication records were not modified.',
