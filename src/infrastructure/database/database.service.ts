@@ -4,6 +4,7 @@ import { PrismaClient, Prisma } from '../../generated/prisma/client.js';
 import { Configuration } from '../../config/environment.js';
 import { ApiError } from '../../common/exceptions/api-error.js';
 import type { AuthenticatedUser } from '../../types/auth.js';
+import { StartupFailure, type StartupPhase } from '../../common/exceptions/startup-failure.js';
 export type Transaction = Prisma.TransactionClient;
 @Injectable()
 export class DatabaseService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
@@ -21,25 +22,35 @@ export class DatabaseService extends PrismaClient implements OnModuleInit, OnMod
     });
   }
   async onModuleInit() {
-    await this.$connect();
-    const roles = await this.$queryRaw<{ unsafe: boolean }[]>`WITH RECURSIVE reachable_roles AS (
+    let phase: StartupPhase = 'database-connect';
+    try {
+      await this.$connect();
+      phase = 'database-role-check';
+      const roles = await this.$queryRaw<{ unsafe: boolean }[]>`WITH RECURSIVE reachable_roles AS (
         SELECT oid FROM pg_roles WHERE rolname = current_user
         UNION
         SELECT membership.roleid FROM pg_auth_members membership JOIN reachable_roles ON membership.member = reachable_roles.oid
       ) SELECT bool_or(role.rolsuper OR role.rolbypassrls OR role.rolcreaterole OR role.rolcreatedb OR role.rolreplication OR role.rolname = 'neon_superuser') AS unsafe
       FROM pg_roles role JOIN reachable_roles ON role.oid = reachable_roles.oid`;
-    const owned = await this.$queryRaw<
-      { count: bigint }[]
-    >`SELECT count(*) FROM pg_tables WHERE schemaname IN ('public', 'app_private') AND pg_has_role(current_user, tableowner, 'MEMBER')`;
-    if (!roles[0] || roles[0].unsafe || Number(owned[0]?.count) > 0)
-      throw new Error(
-        'Unsafe database role: use a non-owner, non-superuser, NOBYPASSRLS application role.',
+      const owned = await this.$queryRaw<
+        { count: bigint }[]
+      >`SELECT count(*) FROM pg_tables WHERE schemaname IN ('public', 'app_private') AND pg_has_role(current_user, tableowner, 'MEMBER')`;
+      if (!roles[0] || roles[0].unsafe || Number(owned[0]?.count) > 0)
+        throw new StartupFailure('DATABASE_ROLE_UNSAFE', phase);
+      phase = 'database-rls-check';
+      const policies = await this.$queryRaw<
+        { count: bigint }[]
+      >`SELECT count(*) FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relname IN ('Merchant', 'MerchantMembership', 'BusinessProfile', 'AuditLog') AND relrowsecurity AND relforcerowsecurity`;
+      if (Number(policies[0]?.count) !== 4)
+        throw new StartupFailure('DATABASE_RLS_REQUIRED', phase);
+    } catch (error) {
+      if (error instanceof StartupFailure) throw error;
+      throw new StartupFailure(
+        phase === 'database-connect' ? 'DATABASE_CONNECTION_FAILED' : 'DATABASE_CHECK_FAILED',
+        phase,
+        error,
       );
-    const policies = await this.$queryRaw<
-      { count: bigint }[]
-    >`SELECT count(*) FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relname IN ('Merchant', 'MerchantMembership', 'BusinessProfile', 'AuditLog') AND relrowsecurity AND relforcerowsecurity`;
-    if (Number(policies[0]?.count) !== 4)
-      throw new Error('Required tenant RLS migrations have not been applied.');
+    }
   }
   async onModuleDestroy() {
     await this.$disconnect();

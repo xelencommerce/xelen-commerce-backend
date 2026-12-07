@@ -1,6 +1,7 @@
 import { Injectable, type OnModuleInit, type OnModuleDestroy } from '@nestjs/common';
 import { Redis } from 'ioredis';
 import { Configuration } from '../../config/environment.js';
+import { StartupFailure } from '../../common/exceptions/startup-failure.js';
 @Injectable()
 export class RedisService implements OnModuleInit, OnModuleDestroy {
   private client?: Redis;
@@ -14,7 +15,12 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
       retryStrategy: () => null,
     });
     this.client.on('error', () => undefined);
-    await this.client.connect();
+    try {
+      await this.client.connect();
+    } catch (error) {
+      this.client.disconnect();
+      throw new StartupFailure('REDIS_CONNECTION_FAILED', 'redis-connect', error);
+    }
   }
   async ready(): Promise<'disabled' | 'ready' | 'unavailable'> {
     if (!this.client) return 'disabled';

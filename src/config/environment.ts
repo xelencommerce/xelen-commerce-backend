@@ -101,6 +101,8 @@ const schema = z
         message: 'Use an exact frontend HTTP(S) origin without a path.',
       });
     }
+    // URL validation already reports the field; do not throw an unredacted Node URL error.
+    if (!URL.canParse(env.DATABASE_URL)) return;
     const database = new URL(env.DATABASE_URL);
     if (
       env.DATABASE_ENVIRONMENT === 'local' &&
@@ -129,17 +131,23 @@ const schema = z
         path: ['DATABASE_URL'],
         message: 'Staging/production require sslmode=verify-full with a trusted database CA.',
       });
-    if (
-      production &&
-      (env.DOCS_ENABLED ||
-        env.EMAIL_PROVIDER === 'disabled' ||
-        !env.FRONTEND_URL.startsWith('https://'))
-    )
+    if (production && env.DOCS_ENABLED)
       context.addIssue({
         code: 'custom',
-        path: ['NODE_ENV'],
-        message:
-          'Staging/production require HTTPS, an email provider, and disabled public Swagger.',
+        path: ['DOCS_ENABLED'],
+        message: 'Staging/production require disabled public Swagger.',
+      });
+    if (production && env.EMAIL_PROVIDER === 'disabled')
+      context.addIssue({
+        code: 'custom',
+        path: ['EMAIL_PROVIDER'],
+        message: 'Staging/production require a configured email provider.',
+      });
+    if (production && !env.FRONTEND_URL.startsWith('https://'))
+      context.addIssue({
+        code: 'custom',
+        path: ['FRONTEND_URL'],
+        message: 'Staging/production require an HTTPS frontend origin.',
       });
     if (env.COOKIE_SAME_SITE === 'none' && !production)
       context.addIssue({
@@ -158,11 +166,21 @@ const schema = z
       });
   });
 export type Environment = z.infer<typeof schema>;
+export class EnvironmentValidationError extends Error {
+  constructor(
+    message: string,
+    readonly fields: string[],
+  ) {
+    super(message);
+    this.name = 'EnvironmentValidationError';
+  }
+}
 export function parseEnvironment(input: Record<string, unknown>): Environment {
   const parsed = schema.safeParse(input);
   if (!parsed.success)
-    throw new Error(
+    throw new EnvironmentValidationError(
       `Invalid environment: ${parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ')}`,
+      [...new Set(parsed.error.issues.map((issue) => String(issue.path[0] ?? 'NODE_ENV')))],
     );
   return parsed.data;
 }
