@@ -90,3 +90,7 @@ All paths below follow `/api/v1`; responses retain the normal success/error enve
 | POST /auth/verify-email/resend        | Existing email, optional registrationFlowId; matching cookie when ID supplied       | Generic accepted response; owned pending flows also return same ID and renewed one-hour expiry/cookie. No continuation rights are granted by email-only resends.                             |
 
 401 INVALID_REGISTRATION_FLOW rejects mismatched cookie/selector; 409 REGISTRATION_NOT_READY or REGISTRATION_CLAIMED handles pending/replayed claims; 410 REGISTRATION_EXPIRED handles expired/cancelled continuations. No failed claim triggers token refresh. Status is additionally limited to 120/min/IP; claim to 20/min/IP, alongside global limits. Never persist a returned MFA challenge in browser storage or query caches. Swagger documents both new and legacy response variants.
+
+## Independent administrator setup
+
+See [the administrator handover runbook](admin-handover.md) for the account-bound setup endpoints, additive enum migration, read-only operator commands, deployment compatibility and explicit cutover approvals. Public registration cannot create administrators. Initial Super Admin enrollment requires an authorized ADMIN_SETUP challenge; a password-only login cannot mint one.

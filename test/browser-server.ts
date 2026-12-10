@@ -3,6 +3,9 @@ import 'reflect-metadata';
 import 'dotenv/config';
 import { Body, Controller, Get, Post, Query } from '@nestjs/common';
 import pg from 'pg';
+import { provisionAdmin } from '../scripts/admin-setup-operator.js';
+import { CryptoService } from '../src/infrastructure/security/crypto.service.js';
+import { PasswordService } from '../src/modules/auth/password.service.js';
 import { seedStagingFixtures } from '../scripts/staging-fixtures.js';
 import { Test } from '@nestjs/testing';
 import { DatabaseService } from '../src/infrastructure/database/database.service.js';
@@ -60,23 +63,27 @@ class TestInbox {
   constructor(
     private readonly outbox: EmailOutboxService,
     private readonly db: DatabaseService,
+    private readonly crypto: CryptoService,
+    private readonly passwords: PasswordService,
   ) {}
   @Public()
-  @Post('platform-role')
+  @Post('admin-invitation')
   async platformRole(@Body('email') email: string) {
     if (
       typeof email !== 'string' ||
       !/^workspace-operator-[0-9a-f-]{36}@example\.test$/.test(email)
     )
       throw new ApiError(403, 'FIXTURE_ONLY', 'Fixture account required.');
-    // Only an isolated, newly registered test identity; real email verification and TOTP still follow.
-    const result = await operator.query(
-      'INSERT INTO "UserRole" ("userId","roleId") SELECT u.id,r.id FROM "User" u CROSS JOIN "Role" r WHERE u.email=$1 AND u.status=$2 AND u."emailVerifiedAt" IS NULL AND r.name=$3 ON CONFLICT DO NOTHING',
-      [email, 'PENDING', 'SUPER_ADMIN'],
+    await provisionAdmin(
+      operator,
+      { crypto: this.crypto, passwords: this.passwords },
+      email,
+      'https://app.example.test',
+      true,
     );
-    if (!result.rowCount) throw new ApiError(403, 'FIXTURE_ONLY', 'New fixture account required.');
-    return { status: 'FIXTURE_ROLE_ASSIGNED' };
+    return { status: 'FIXTURE_INVITATION_QUEUED' };
   }
+
   @Public()
   @Post('reset-limits')
   async resetLimits() {
@@ -90,7 +97,11 @@ class TestInbox {
     return inbox.get(email) ?? [];
   }
 }
-const module = await Test.createTestingModule({ imports: [AppModule], controllers: [TestInbox] })
+const module = await Test.createTestingModule({
+  imports: [AppModule],
+  controllers: [TestInbox],
+  providers: [PasswordService],
+})
   .overrideProvider(DeliveryService)
   .useValue(fixtureDelivery)
   .compile();

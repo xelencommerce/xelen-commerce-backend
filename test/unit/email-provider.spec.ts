@@ -5,6 +5,12 @@ import {
   DeliveryService,
   EmailDeliveryError,
 } from '../../src/infrastructure/email/delivery.service.js';
+import {
+  encryptedEmailPayload,
+  emailMessageSchema,
+  publicSetupOrigin,
+} from '../../src/infrastructure/email/email-message.js';
+import { CryptoService } from '../../src/infrastructure/security/crypto.service.js';
 import { emailTemplate } from '../../src/infrastructure/email/email-template.js';
 function config(patch: Record<string, string> = {}) {
   const values = parseEnvironment({
@@ -100,5 +106,60 @@ describe('Brevo delivery through the existing provider abstraction', () => {
     const result = emailTemplate('https://app.example.test', 'reset-password', 'r'.repeat(43));
     expect(result.text).toContain('15 minutes');
     expect(result.html).toContain('/reset-password#token=');
+  });
+  test('administrator setup messages keep the reviewed HTTPS origin even on a localhost worker', async () => {
+    const crypto = new CryptoService(config());
+    for (const purpose of ['admin-invitation', 'admin-mfa-reset'] as const) {
+      const payload = encryptedEmailPayload(
+        crypto,
+        'recipient@example.test',
+        purpose,
+        's'.repeat(43),
+        'https://app.example.test',
+      );
+      expect(payload).not.toContain('recipient');
+      const message = emailMessageSchema.parse(JSON.parse(crypto.decrypt(payload)));
+      expect(message.origin).toBe('https://app.example.test');
+      const transport = jest
+        .fn<typeof fetch>()
+        .mockResolvedValue(new Response('{}', { status: 201 }));
+      globalThis.fetch = transport;
+      await new DeliveryService(config()).email(
+        message.to,
+        message.purpose,
+        message.token,
+        message.origin,
+      );
+      const body = JSON.parse(String(transport.mock.calls[0]?.[1]?.body)) as {
+        textContent: string;
+      };
+      expect(body.textContent).toContain('https://app.example.test/super-admin/setup#token=');
+      expect(body.textContent).toContain('24 hours');
+      expect(body.textContent).not.toContain('localhost');
+    }
+    for (const origin of [
+      'http://app.example.test',
+      'https://localhost',
+      'https://app.example.test/path',
+      'https://user:secret@app.example.test',
+    ])
+      expect(() => publicSetupOrigin(origin)).toThrow();
+    expect(() =>
+      encryptedEmailPayload(crypto, 'recipient@example.test', 'admin-invitation', 's'.repeat(43)),
+    ).toThrow();
+  });
+  test('an explicit delivery preflight contains no setup or authentication credential', async () => {
+    const transport = jest
+      .fn<typeof fetch>()
+      .mockResolvedValue(new Response('{}', { status: 201 }));
+    globalThis.fetch = transport;
+    await new DeliveryService(config()).deliveryCheck('recipient@example.test');
+    const body = JSON.parse(String(transport.mock.calls[0]?.[1]?.body)) as {
+      textContent: string;
+      htmlContent: string;
+    };
+    expect(body.textContent).toContain('No account has been changed');
+    expect(body.textContent).not.toContain('token=');
+    expect(body.htmlContent).not.toContain('href=');
   });
 });

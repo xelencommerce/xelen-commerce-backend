@@ -3,12 +3,12 @@ import { DatabaseService, type Transaction } from '../database/database.service.
 import { CryptoService } from '../security/crypto.service.js';
 import { Configuration } from '../../config/environment.js';
 import { DeliveryService, EmailDeliveryError } from './delivery.service.js';
-import { z } from 'zod';
-const messageSchema = z.object({
-  to: z.email(),
-  purpose: z.enum(['verify-email', 'reset-password']),
-  token: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
-});
+import {
+  emailMessageSchema,
+  emailTokenKinds,
+  encryptedEmailPayload,
+  type EmailPurpose,
+} from './email-message.js';
 /** Durable encrypted email outbox. No credentials or delivery payloads enter logs. */
 @Injectable()
 export class EmailOutboxService implements OnApplicationBootstrap, OnModuleDestroy {
@@ -25,11 +25,12 @@ export class EmailOutboxService implements OnApplicationBootstrap, OnModuleDestr
     tx: Transaction,
     userId: string,
     to: string,
-    purpose: 'verify-email' | 'reset-password',
+    purpose: EmailPurpose,
     token: string,
     expiresAt: Date,
+    origin?: string,
   ) {
-    const payloadCipher = this.crypto.encrypt(JSON.stringify({ to, purpose, token }));
+    const payloadCipher = encryptedEmailPayload(this.crypto, to, purpose, token, origin);
     return tx.emailOutbox.create({ data: { userId, payloadCipher, expiresAt } });
   }
   onApplicationBootstrap() {
@@ -64,22 +65,23 @@ export class EmailOutboxService implements OnApplicationBootstrap, OnModuleDestr
     let retryAfter = 0;
     if (job.expiresAt > new Date()) {
       try {
-        const message = messageSchema.parse(JSON.parse(this.crypto.decrypt(job.payloadCipher)));
-        // Obsolete or consumed links must not be delivered after a resend/reset.
-        const hash = this.crypto.digest(
-          message.purpose === 'verify-email' ? 'email-verification' : 'password-reset',
-          message.token,
+        const message = emailMessageSchema.parse(
+          JSON.parse(this.crypto.decrypt(job.payloadCipher)),
         );
+        // Obsolete or consumed links must not be delivered after a resend/reset.
+        const hash = this.crypto.digest(emailTokenKinds[message.purpose].domain, message.token);
         const valid = await this.db.userToken.findFirst({
           where: {
             userId: job.userId,
             tokenHash: hash,
+            purpose: emailTokenKinds[message.purpose].purpose,
+            user: { email: message.to },
             usedAt: null,
             expiresAt: { gt: new Date() },
           },
         });
         if (valid) {
-          await this.delivery.email(message.to, message.purpose, message.token);
+          await this.delivery.email(message.to, message.purpose, message.token, message.origin);
           delivered = true;
         } else skipped = true;
       } catch (error) {

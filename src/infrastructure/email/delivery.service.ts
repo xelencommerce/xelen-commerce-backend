@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { createTransport } from 'nodemailer';
 import { Configuration } from '../../config/environment.js';
 import { ApiError } from '../../common/exceptions/api-error.js';
+import { publicSetupOrigin, type EmailPurpose } from './email-message.js';
 import { emailTemplate } from './email-template.js';
 export class EmailDeliveryError extends ApiError {
   constructor(
@@ -32,14 +33,31 @@ export class DeliveryService {
         'SMS delivery is not configured. Choose an authenticator app.',
       );
   }
-  async email(
+  async email(to: string, purpose: EmailPurpose, token: string, origin?: string): Promise<void> {
+    this.requireEmail();
+    const template = emailTemplate(
+      purpose.startsWith('admin-')
+        ? publicSetupOrigin(origin ?? '')
+        : this.config.values.FRONTEND_URL,
+      purpose,
+      token,
+    );
+    return this.sendEmail(to, template);
+  }
+  /** Explicit operator preflight only. Contains no credential, setup link, or account mutation. */
+  deliveryCheck(to: string): Promise<void> {
+    return this.sendEmail(to, {
+      subject: 'Xelen Commerce administrator email delivery check',
+      text: 'This is the approved administrator email delivery check. No account has been changed. Confirm receipt with your operator before the scheduled handover. No password or code is needed.',
+      html: '<p>This is the approved Xelen Commerce administrator email delivery check.</p><p>No account has been changed. Confirm receipt with your operator before the scheduled handover. No password or code is needed.</p>',
+    });
+  }
+  private async sendEmail(
     to: string,
-    purpose: 'verify-email' | 'reset-password',
-    token: string,
+    template: { subject: string; text: string; html: string },
   ): Promise<void> {
     this.requireEmail();
     const env = this.config.values;
-    const template = emailTemplate(env.FRONTEND_URL, purpose, token);
     if (env.EMAIL_PROVIDER === 'brevo') {
       try {
         const response = await fetch('https://api.brevo.com/v3/smtp/email', {

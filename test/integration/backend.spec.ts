@@ -18,6 +18,11 @@ import { DeliveryService } from '../../src/infrastructure/email/delivery.service
 import { PasswordService } from '../../src/modules/auth/password.service.js';
 import { RateLimiter } from '../../src/infrastructure/database/rate-limiter.service.js';
 import { seedStagingFixtures, stagingFixtures } from '../../scripts/staging-fixtures.js';
+import {
+  handoverAdmins,
+  provisionAdmin,
+  resendAdminSetup,
+} from '../../scripts/admin-setup-operator.js';
 import { convertMerchantToSuperAdmin } from '../../scripts/convert-admin-account.js';
 
 class TestDelivery {
@@ -690,11 +695,32 @@ describe('PostgreSQL-backed security and API integration', () => {
     ).rejects.toMatchObject({ code: '23505' });
   });
   test('Super Admin uses TOTP, audited platform access, real counts and unavailable financial sources', async () => {
-    superAdmin = await pending();
-    await admin.query('INSERT INTO "UserRole" ("userId","roleId") VALUES ($1,$2)', [
-      superAdmin.id,
-      '00000000-0000-4000-8000-000000000001',
-    ]);
+    const email = `operator-${randomUUID()}@example.test`;
+    const result = await provisionAdmin(
+      admin,
+      { crypto, passwords: app.get(PasswordService) },
+      email,
+      'https://app.example.test',
+      true,
+    );
+    await deliverAll();
+    const accepted = await post('/auth/admin-setup/accept')
+      .send({
+        token: delivery.token(email, 'admin-invitation'),
+        password,
+        confirmPassword: password,
+      })
+      .expect(200);
+    superAdmin = {
+      email,
+      id: result.userId!,
+      tenantId: '',
+      challengeToken: accepted.body.data.challengeToken,
+      access: '',
+      csrf: '',
+      cookies: [],
+      recoveryCodes: [],
+    };
     await post('/auth/mfa/challenge')
       .send({ challengeToken: superAdmin.challengeToken, method: 'SMS', phone: '+14155552671' })
       .expect(403);
@@ -1335,5 +1361,320 @@ describe('PostgreSQL-backed security and API integration', () => {
       mfaVerified: true,
       mfaMethod: 'TOTP',
     });
+  });
+  test('admin invitations require explicit password creation, cannot be replayed and never issue sessions before TOTP', async () => {
+    const services = { crypto, passwords: app.get(PasswordService) };
+    const email = `admin-setup-${randomUUID()}@example.test`;
+    expect(await provisionAdmin(admin, services, email, 'https://app.example.test')).toEqual({
+      status: 'READY',
+    });
+    expect(await db.user.findUnique({ where: { email } })).toBeNull();
+    const created = await provisionAdmin(admin, services, email, 'https://app.example.test', true);
+    const userId = created.userId!;
+    await deliverAll();
+    const token = delivery.token(email, 'admin-invitation');
+    const context = await post('/auth/admin-setup/context').send({ token }).expect(200);
+    expect(context.body.data).toMatchObject({
+      passwordAction: 'CREATE',
+      maskedEmail: 'a•••@example.test',
+    });
+    expect(context.body.data.expiresIn).toBeGreaterThan(86000);
+    expect(context.headers['set-cookie']).toBeUndefined();
+    expect(context.headers['cache-control']).toBe('no-store');
+    expect((await db.user.findUniqueOrThrow({ where: { id: userId } })).emailVerifiedAt).toBeNull();
+    expect(await db.session.count({ where: { userId } })).toBe(0);
+    await post('/auth/admin-setup/accept')
+      .send({ token, password: 'weak', confirmPassword: 'weak' })
+      .expect(400);
+    await post('/auth/admin-setup/accept')
+      .send({ token, password, confirmPassword: 'different' })
+      .expect(400);
+    await post('/auth/admin-setup/accept')
+      .send({ token, password, confirmPassword: password, role: 'SUPER_ADMIN' })
+      .expect(400);
+    await post('/auth/admin-setup/accept')
+      .send({ token, password, confirmPassword: password })
+      .set('Origin', 'https://evil.example')
+      .expect(403);
+    const accepted = await post('/auth/admin-setup/accept')
+      .send({ token, password, confirmPassword: password })
+      .expect(200);
+    expect(accepted.body.data).toMatchObject({
+      status: 'MFA_ENROLLMENT_REQUIRED',
+      availableMethods: ['TOTP'],
+      expiresIn: 600,
+    });
+    expect(accepted.body.data.accessToken).toBeUndefined();
+    expect(accepted.headers['set-cookie']).toBeUndefined();
+    await post('/auth/admin-setup/context').send({ token }).expect(401);
+    await post('/auth/admin-setup/accept')
+      .send({ token, password, confirmPassword: password })
+      .expect(401);
+    await get('/auth/me').expect(401);
+    // Even with a verified email and valid password, ordinary login cannot mint initial admin enrollment.
+    await post('/auth/login').send({ email, password }).expect(403);
+    const challengeToken = accepted.body.data.challengeToken as string;
+    const setup = await post('/auth/mfa/totp/setup').send({ challengeToken }).expect(200);
+    const repeat = await post('/auth/mfa/totp/setup').send({ challengeToken }).expect(200);
+    expect(repeat.body.data.otpauthUri).toBe(setup.body.data.otpauthUri);
+    const totp = OTPAuth.URI.parse(setup.body.data.otpauthUri) as OTPAuth.TOTP;
+    const result = await post('/auth/mfa/totp/confirm')
+      .send({ challengeToken, code: totp.generate() })
+      .expect(200);
+    expect(result.body.data.recoveryCodes).toHaveLength(10);
+    const identity: Identity = {
+      email,
+      id: userId,
+      tenantId: '',
+      challengeToken,
+      totp,
+      ...issued(result),
+    };
+    expect((await get('/auth/me', identity).expect(200)).body.data).toMatchObject({
+      email,
+      roles: ['SUPER_ADMIN'],
+      memberships: [],
+      mfaMethod: 'TOTP',
+    });
+    await get('/super-admin/dashboard/overview', identity).expect(200);
+    await expect(
+      resendAdminSetup(admin, services, userId, email, 'https://app.example.test', true),
+    ).rejects.toThrow('Completed accounts');
+    await expect(
+      provisionAdmin(admin, services, email, 'https://app.example.test', true),
+    ).rejects.toThrow('already registered');
+    await loginTotp(identity);
+  });
+
+  test('handover dry run, atomic rollback, account history, independent factors and completed reruns are safe', async () => {
+    const services = { crypto, passwords: app.get(PasswordService) };
+    const source = await registerTotp();
+    await convertMerchantToSuperAdmin(admin, source.email, source.id);
+    await loginTotp(source);
+    const oldChallenge = await loginFlow(source);
+    await post('/auth/forgot-password').send({ email: source.email }).expect(202);
+    await deliverAll();
+    const oldReset = delivery.token(source.email, 'reset-password');
+    const before = await db.user.findUniqueOrThrow({ where: { id: source.id } });
+    const oldMethods = await db.mfaMethod.findMany({ where: { userId: source.id } });
+    const recovery = source.recoveryCodes[0]!;
+    const input = {
+      expectedUserId: source.id,
+      currentEmail: source.email,
+      asadEmail: source.email,
+      taphaEmail: `tapha-${randomUUID()}@example.test`,
+      origin: 'https://app.example.test',
+    };
+    expect((await handoverAdmins(admin, services, input)).status).toBe('READY');
+    expect(await db.user.findUniqueOrThrow({ where: { id: source.id } })).toEqual(before);
+    await expect(
+      handoverAdmins(admin, services, { ...input, expectedUserId: randomUUID() }, true),
+    ).rejects.toThrow('does not exist');
+    await expect(
+      handoverAdmins(admin, services, { ...input, taphaEmail: merchantA.email }, true),
+    ).rejects.toThrow('already in use');
+    // Inject a transactional outbox failure after account changes; every mutation must roll back.
+    const failing = new Proxy(admin, {
+      get(target, key) {
+        if (key === 'query')
+          return (sql: string, params?: unknown[]) => {
+            if (sql.startsWith('INSERT INTO "EmailOutbox"'))
+              throw new Error('Controlled outbox failure');
+            return target.query(sql, params);
+          };
+        return Reflect.get(target, key);
+      },
+    });
+    await expect(handoverAdmins(failing, services, input, true)).rejects.toThrow(
+      'Controlled outbox failure',
+    );
+    expect(await db.user.findUniqueOrThrow({ where: { id: source.id } })).toEqual(before);
+    expect(await db.mfaMethod.findMany({ where: { userId: source.id } })).toEqual(oldMethods);
+    const handover = await handoverAdmins(admin, services, input, true);
+    expect(handover.status).toBe('HANDED_OVER');
+    if (handover.status !== 'HANDED_OVER') throw new Error('Expected committed handover');
+    const tapha = await db.user.findUniqueOrThrow({ where: { id: source.id } });
+    expect(tapha).toMatchObject({
+      email: input.taphaEmail,
+      passwordHash: before.passwordHash,
+      status: 'PENDING',
+      emailVerifiedAt: null,
+      createdAt: before.createdAt,
+    });
+    expect(handover.asadUserId).not.toBe(source.id);
+    expect(await db.mfaMethod.count({ where: { userId: source.id } })).toBe(0);
+    expect(await db.recoveryCode.count({ where: { userId: source.id, usedAt: null } })).toBe(0);
+    expect(await db.userRole.count({ where: { userId: source.id } })).toBe(1);
+    expect(await db.merchantMembership.count({ where: { userId: handover.asadUserId } })).toBe(0);
+    await get('/auth/me', source).expect(401);
+    await post('/auth/refresh')
+      .set('Cookie', source.cookies)
+      .set('Origin', origin)
+      .set('X-CSRF-Token', source.csrf)
+      .send({})
+      .expect(401);
+    await post('/auth/mfa/totp/setup')
+      .send({ challengeToken: oldChallenge.challengeToken })
+      .expect(401);
+    await post('/auth/reset-password')
+      .send({ token: oldReset, password, confirmPassword: password })
+      .expect(401);
+    await deliverAll();
+    const taphaToken = delivery.token(input.taphaEmail, 'admin-mfa-reset');
+    const asadToken = delivery.token(input.asadEmail, 'admin-invitation');
+    expect(taphaToken).not.toBe(asadToken);
+    expect(
+      (await post('/auth/admin-setup/context').send({ token: taphaToken }).expect(200)).body.data
+        .passwordAction,
+    ).toBe('CONFIRM');
+    await post('/auth/admin-setup/accept')
+      .send({ token: taphaToken, password: 'wrong' })
+      .expect(401);
+    expect(
+      (await post('/auth/admin-setup/context').send({ token: taphaToken }).expect(200)).body.data
+        .passwordAction,
+    ).toBe('CONFIRM');
+    const taphaAccepted = await post('/auth/admin-setup/accept')
+      .send({ token: taphaToken, password })
+      .expect(200);
+    const asadPassword = 'Independent-password2!';
+    const asadAccepted = await post('/auth/admin-setup/accept')
+      .send({ token: asadToken, password: asadPassword, confirmPassword: asadPassword })
+      .expect(200);
+    const enroll = async (challengeToken: string, invalidCode?: string) => {
+      const setup = await post('/auth/mfa/totp/setup').send({ challengeToken }).expect(200);
+      const factor = OTPAuth.URI.parse(setup.body.data.otpauthUri) as OTPAuth.TOTP;
+      if (invalidCode && factor.validate({ token: invalidCode, window: 1 }) === null)
+        await post('/auth/mfa/totp/confirm')
+          .send({ challengeToken, code: invalidCode })
+          .expect(401);
+      const confirmed = await post('/auth/mfa/totp/confirm')
+        .send({ challengeToken, code: factor.generate() })
+        .expect(200);
+      return { factor, confirmed };
+    };
+    const t = await enroll(taphaAccepted.body.data.challengeToken, source.totp!.generate());
+    const a = await enroll(asadAccepted.body.data.challengeToken, t.factor.generate());
+    expect(t.factor.secret.base32).not.toBe(source.totp!.secret.base32);
+    expect(a.factor.secret.base32).not.toBe(t.factor.secret.base32);
+    expect(t.confirmed.body.data.recoveryCodes).toHaveLength(10);
+    expect(a.confirmed.body.data.recoveryCodes).toHaveLength(10);
+    expect(t.confirmed.body.data.recoveryCodes).not.toContain(recovery);
+    const taphaIdentity = {
+      ...source,
+      email: input.taphaEmail,
+      ...issued(t.confirmed),
+      totp: t.factor,
+    };
+    const asadIdentity = {
+      ...source,
+      id: handover.asadUserId,
+      ...issued(a.confirmed),
+      email: input.asadEmail,
+      totp: a.factor,
+    };
+    expect((await get('/auth/me', taphaIdentity).expect(200)).body.data.id).toBe(source.id);
+    expect((await get('/auth/me', asadIdentity).expect(200)).body.data.id).toBe(
+      handover.asadUserId,
+    );
+    const after = await db.user.findUniqueOrThrow({ where: { id: source.id } });
+    expect(after.passwordHash).toBe(before.passwordHash);
+    const auditEvents = await admin.query(
+      'SELECT action,"actorId" FROM "AuditLog" WHERE "requestId"=$1',
+      [handover.requestId],
+    );
+    expect(auditEvents.rows).toHaveLength(3);
+    expect(auditEvents.rows.every((row: { actorId: string | null }) => row.actorId === null)).toBe(
+      true,
+    );
+    expect((await handoverAdmins(admin, services, input, true)).status).toBe('ALREADY_HANDED_OVER');
+    expect(await db.user.findUniqueOrThrow({ where: { id: source.id } })).toEqual(after);
+    await get('/auth/me', taphaIdentity).expect(200);
+    await get('/auth/me', asadIdentity).expect(200);
+    await post('/auth/login').send({ email: input.asadEmail, password }).expect(401);
+    await post('/auth/login').send({ email: input.asadEmail, password: asadPassword }).expect(200);
+  });
+
+  test('expired, purpose-confused and concurrently consumed administrator grants fail closed; resend replaces pending QR', async () => {
+    const services = { crypto, passwords: app.get(PasswordService) };
+    const email = `pending-admin-${randomUUID()}@example.test`;
+    const created = await provisionAdmin(admin, services, email, 'https://app.example.test', true);
+    const userId = created.userId!;
+    await deliverAll();
+    const token = delivery.token(email, 'admin-invitation');
+    await post('/auth/verify-email').send({ token }).expect(401);
+    await post('/auth/reset-password')
+      .send({ token, password, confirmPassword: password })
+      .expect(401);
+    await post('/auth/admin-setup/context')
+      .send({ token: 'z'.repeat(43) })
+      .expect(401);
+    await db.userToken.updateMany({
+      where: { userId },
+      data: { expiresAt: new Date(Date.now() - 1000) },
+    });
+    await post('/auth/admin-setup/context').send({ token }).expect(401);
+    await post('/auth/admin-setup/accept')
+      .send({ token, password, confirmPassword: password })
+      .expect(401);
+    await resendAdminSetup(admin, services, userId, email, 'https://app.example.test', true);
+    await deliverAll();
+    const renewed = delivery.token(email, 'admin-invitation');
+    expect(renewed).not.toBe(token);
+    await db.rateLimitBucket.deleteMany();
+    const responses = await Promise.all(
+      [1, 2].map(() =>
+        post('/auth/admin-setup/accept').send({
+          token: renewed,
+          password,
+          confirmPassword: password,
+        }),
+      ),
+    );
+    expect(responses.map((response) => response.status).sort()).toEqual([200, 401]);
+    const challengeToken = responses.find((response) => response.status === 200)!.body.data
+      .challengeToken as string;
+    await post('/auth/mfa/totp/setup').send({ challengeToken }).expect(200);
+    await resendAdminSetup(admin, services, userId, email, 'https://app.example.test', true);
+    await post('/auth/mfa/totp/setup').send({ challengeToken }).expect(401);
+    await post('/auth/admin-setup/accept')
+      .send({ token: renewed, password, confirmPassword: password })
+      .expect(401);
+    expect(await db.session.count({ where: { userId } })).toBe(0);
+    // Purpose-valid but non-admin, ordinary verification and old unbound enrollment cannot elevate a user.
+    const merchant = await pending();
+    const raw = crypto.token();
+    await db.userToken.create({
+      data: {
+        userId: merchant.id,
+        purpose: 'ADMIN_INVITATION',
+        tokenHash: crypto.digest('admin-invitation', raw),
+        expiresAt: new Date(Date.now() + 60000),
+      },
+    });
+    await post('/auth/admin-setup/context').send({ token: raw }).expect(401);
+    await admin.query(
+      'INSERT INTO "UserRole" ("userId","roleId") SELECT $1,id FROM "Role" WHERE name=\'SUPER_ADMIN\'',
+      [merchant.id],
+    );
+    await post('/auth/mfa/totp/setup')
+      .send({ challengeToken: merchant.challengeToken })
+      .expect(401);
+    await post('/auth/login').send({ email: merchant.email, password }).expect(403);
+    await db.rateLimitBucket.deleteMany();
+    const latest = await db.userToken.findFirstOrThrow({
+      where: { userId, purpose: 'ADMIN_INVITATION', usedAt: null },
+    });
+    await db.userToken.update({
+      where: { id: latest.id },
+      data: { expiresAt: new Date(Date.now() + 60000) },
+    });
+    await deliverAll();
+    const live = delivery.token(email, 'admin-invitation');
+    for (let i = 0; i < 5; i++)
+      await post('/auth/admin-setup/accept').send({ token: live, password: 'weak' }).expect(400);
+    await post('/auth/admin-setup/accept')
+      .send({ token: live, password, confirmPassword: password })
+      .expect(429);
   });
 });

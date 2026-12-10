@@ -23,7 +23,7 @@
     "db:seed": "tsx prisma/seed.ts",
     "local:init": "tsx scripts/local-init.ts",
     "local:postgres": "tsx scripts/local-postgres.ts",
-    "admin:create": "npm run build && node dist/scripts/create-admin.js",
+    "admin:create": "tsx scripts/admin-setup-staging.mjs provision",
     "admin:convert:staging": "tsx scripts/convert-admin-staging.mjs",
     "auth:cleanup": "npm run build && node dist/scripts/cleanup.js",
     "openapi": "npm run build && node dist/scripts/openapi.js",
@@ -44,7 +44,10 @@
     "neon:database": "node scripts/neon-database.mjs",
     "test:cloud:staging": "NODE_OPTIONS=--experimental-vm-modules jest --config jest.cloud.config.mjs --runInBand",
     "test:browser:serve": "prisma generate && tsc -p tsconfig.browser-test.json && node .local/browser-build/test/browser-server.js",
-    "db:seed:staging": "tsx scripts/seed-staging.mjs"
+    "db:seed:staging": "tsx scripts/seed-staging.mjs",
+    "admin:handover:staging": "tsx scripts/admin-setup-staging.mjs handover",
+    "admin:setup:resend:staging": "tsx scripts/admin-setup-staging.mjs resend",
+    "admin:delivery-check:staging": "tsx scripts/admin-setup-staging.mjs delivery-check"
   },
   "dependencies": {
     "@nestjs/common": "^12.6.3",

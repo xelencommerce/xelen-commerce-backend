@@ -42,6 +42,26 @@ export class MfaService {
     remember: boolean,
     sessionId?: string,
   ) {
+    const user = await tx.user.findUniqueOrThrow({
+      where: { id: userId },
+      include: { methods: true, platformRoles: { include: { role: true } } },
+    });
+    const platform = user.platformRoles.some((item) => item.role.name === 'SUPER_ADMIN');
+    // Initial administrator enrollment is an operator-authorized capability, never a password-only fallback.
+    if (
+      (platform && ['REGISTRATION', 'ENROLLMENT'].includes(purpose) && !sessionId) ||
+      (purpose === 'ADMIN_SETUP' &&
+        (!platform ||
+          sessionId ||
+          user.methods.length ||
+          user.status !== 'PENDING' ||
+          !user.emailVerifiedAt))
+    )
+      throw new ApiError(
+        403,
+        'ADMIN_SETUP_REQUIRED',
+        'Ask the authorized operator for an administrator setup invitation.',
+      );
     const raw = this.crypto.token();
     await tx.mfaChallenge.updateMany({
       where: { userId, purpose, consumedAt: null },
@@ -57,11 +77,7 @@ export class MfaService {
         sessionId,
       },
     });
-    const user = await tx.user.findUniqueOrThrow({
-      where: { id: userId },
-      include: { methods: true, platformRoles: { include: { role: true } } },
-    });
-    const platform = user.platformRoles.some((item) => item.role.name === 'SUPER_ADMIN');
+
     const methods =
       purpose === 'LOGIN' || purpose === 'STEP_UP'
         ? user.methods.map((method) => method.kind).filter((kind) => !platform || kind === 'TOTP')
@@ -75,7 +91,7 @@ export class MfaService {
       methods.push('RECOVERY');
     return {
       status:
-        purpose === 'REGISTRATION' || purpose === 'ENROLLMENT'
+        purpose === 'REGISTRATION' || purpose === 'ENROLLMENT' || purpose === 'ADMIN_SETUP'
           ? 'MFA_ENROLLMENT_REQUIRED'
           : 'MFA_REQUIRED',
       challengeToken: raw,
@@ -115,11 +131,25 @@ export class MfaService {
           (challenge.session.revokedAt || challenge.session.expiresAt <= new Date()))
       )
         throw invalidChallenge();
+      const platform = challenge.user.platformRoles.some(
+        (item) => item.role.name === 'SUPER_ADMIN',
+      );
+      if (
+        (platform &&
+          ['REGISTRATION', 'ENROLLMENT'].includes(challenge.purpose) &&
+          !challenge.sessionId) ||
+        (challenge.purpose === 'ADMIN_SETUP' &&
+          (!platform ||
+            challenge.user.status !== 'PENDING' ||
+            challenge.user.methods.length ||
+            challenge.sessionId))
+      )
+        throw invalidChallenge();
       return work(tx, challenge);
     });
   }
   private isEnrollment(challenge: Challenge): boolean {
-    return challenge.purpose === 'REGISTRATION' || challenge.purpose === 'ENROLLMENT';
+    return ['REGISTRATION', 'ENROLLMENT', 'ADMIN_SETUP'].includes(challenge.purpose);
   }
   private assertEnrollment(challenge: Challenge) {
     if (!this.isEnrollment(challenge) || (challenge.user.methods.length && !challenge.sessionId))
@@ -373,7 +403,21 @@ export class MfaService {
             create: { userId: challenge.userId, kind, ...method },
             update: method,
           });
-          if (!(await tx.recoveryCode.count({ where: { userId: challenge.userId } })))
+          if (challenge.purpose === 'ADMIN_SETUP') {
+            await tx.recoveryCode.updateMany({
+              where: { userId: challenge.userId, usedAt: null },
+              data: { usedAt: new Date() },
+            });
+            recoveryCodes = await this.recoveryCodes(tx, challenge.userId);
+            await tx.auditLog.create({
+              data: {
+                actorId: challenge.userId,
+                entityId: challenge.userId,
+                action: 'ADMIN_SETUP_COMPLETED',
+                requestId: context.requestId,
+              },
+            });
+          } else if (!(await tx.recoveryCode.count({ where: { userId: challenge.userId } })))
             recoveryCodes = await this.recoveryCodes(tx, challenge.userId);
           await tx.auditLog.create({
             data: {

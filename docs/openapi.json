@@ -321,6 +321,304 @@
         ]
       }
     },
+    "/api/v1/auth/admin-setup/context": {
+      "post": {
+        "operationId": "AuthController_adminContext",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/AdminSetupContextDto"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "required": [
+                        "requestId"
+                      ],
+                      "properties": {
+                        "requestId": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR: invalid input or unexpected fields.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication or challenge failed; no account-enumeration details are returned.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit, OTP attempts or resend limit exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Inspect a single-use operator invitation without consuming it. No session or account mutation.",
+        "tags": [
+          "Authentication"
+        ]
+      }
+    },
+    "/api/v1/auth/admin-setup/accept": {
+      "post": {
+        "operationId": "AuthController_acceptAdminSetup",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminSetupAcceptDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/MfaFlowResponseDto"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "required": [
+                        "requestId"
+                      ],
+                      "properties": {
+                        "requestId": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR: invalid input or unexpected fields.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication or challenge failed; no account-enumeration details are returned.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit, OTP attempts or resend limit exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Consume an account-bound invitation and confirm email ownership plus password. Only a restricted administrator TOTP enrollment challenge is issued.",
+        "tags": [
+          "Authentication"
+        ]
+      }
+    },
     "/api/v1/auth/register": {
       "post": {
         "operationId": "AuthController_register",
@@ -5712,6 +6010,127 @@
       }
     },
     "schemas": {
+      "AdminSetupContextDto": {
+        "type": "object",
+        "properties": {
+          "maskedEmail": {
+            "type": "string"
+          },
+          "passwordAction": {
+            "type": "string",
+            "enum": [
+              "CREATE",
+              "CONFIRM"
+            ]
+          },
+          "expiresIn": {
+            "type": "number",
+            "description": "Remaining invitation lifetime in seconds, at most 86400."
+          }
+        },
+        "required": [
+          "maskedEmail",
+          "passwordAction",
+          "expiresIn"
+        ]
+      },
+      "TokenDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "minLength": 43,
+            "maxLength": 43
+          }
+        },
+        "required": [
+          "token"
+        ]
+      },
+      "MfaFlowResponseDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "MFA_REQUIRED",
+              "MFA_ENROLLMENT_REQUIRED"
+            ]
+          },
+          "challengeToken": {
+            "type": "string",
+            "description": "Opaque, scoped challenge; keep only in memory. Never an authenticated session."
+          },
+          "expiresIn": {
+            "type": "number",
+            "example": 600
+          },
+          "availableMethods": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "TOTP",
+                "SMS",
+                "RECOVERY"
+              ]
+            }
+          },
+          "unavailableMethods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "method": {
+                  "type": "string",
+                  "enum": [
+                    "SMS"
+                  ]
+                },
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "SMS_UNAVAILABLE"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "status",
+          "challengeToken",
+          "expiresIn",
+          "availableMethods"
+        ]
+      },
+      "AdminSetupAcceptDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "minLength": 43,
+            "maxLength": 43
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "Current password for MFA reset; new policy-compliant password for an invitation."
+          },
+          "confirmPassword": {
+            "type": "string",
+            "format": "password",
+            "maxLength": 128,
+            "description": "Required to match the new password for invitations."
+          }
+        },
+        "required": [
+          "token",
+          "password"
+        ]
+      },
       "RegistrationResponseDto": {
         "type": "object",
         "properties": {
@@ -5784,76 +6203,6 @@
         },
         "required": [
           "status"
-        ]
-      },
-      "MfaFlowResponseDto": {
-        "type": "object",
-        "properties": {
-          "status": {
-            "type": "string",
-            "enum": [
-              "MFA_REQUIRED",
-              "MFA_ENROLLMENT_REQUIRED"
-            ]
-          },
-          "challengeToken": {
-            "type": "string",
-            "description": "Opaque, scoped challenge; keep only in memory. Never an authenticated session."
-          },
-          "expiresIn": {
-            "type": "number",
-            "example": 600
-          },
-          "availableMethods": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "enum": [
-                "TOTP",
-                "SMS",
-                "RECOVERY"
-              ]
-            }
-          },
-          "unavailableMethods": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "method": {
-                  "type": "string",
-                  "enum": [
-                    "SMS"
-                  ]
-                },
-                "code": {
-                  "type": "string",
-                  "enum": [
-                    "SMS_UNAVAILABLE"
-                  ]
-                }
-              }
-            }
-          }
-        },
-        "required": [
-          "status",
-          "challengeToken",
-          "expiresIn",
-          "availableMethods"
-        ]
-      },
-      "TokenDto": {
-        "type": "object",
-        "properties": {
-          "token": {
-            "type": "string",
-            "minLength": 43,
-            "maxLength": 43
-          }
-        },
-        "required": [
-          "token"
         ]
       },
       "AcceptedResponseDto": {

@@ -41,12 +41,15 @@ enum ChallengePurpose {
   LOGIN
   ENROLLMENT
   STEP_UP
+  ADMIN_SETUP
 }
 
 enum TokenPurpose {
   EMAIL_VERIFICATION
   PASSWORD_RESET
   REAUTHENTICATION
+  ADMIN_INVITATION
+  ADMIN_MFA_RESET
 }
 
 model User {

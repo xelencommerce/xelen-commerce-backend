@@ -16,6 +16,8 @@ import { Configuration } from '../../config/environment.js';
 import { CryptoService } from '../../infrastructure/security/crypto.service.js';
 import { cookieOptions } from '../../common/middleware/browser-security.js';
 import type { AuthenticatedUser, RequestContext } from '../../types/auth.js';
+import { AdminSetupService } from './admin-setup.service.js';
+import { AdminSetupAcceptDto, AdminSetupContextDto } from './dto/admin-setup.dto.js';
 import { AuthService } from './auth.service.js';
 import { SessionService, type AuthenticationResult } from './session.service.js';
 import { MfaService } from './mfa.service.js';
@@ -67,6 +69,7 @@ const context = (request: Request): RequestContext => ({
 export class AuthController {
   constructor(
     private readonly auth: AuthService,
+    private readonly adminSetup: AdminSetupService,
     private readonly sessions: SessionService,
     private readonly mfa: MfaService,
     private readonly config: Configuration,
@@ -89,6 +92,28 @@ export class AuthController {
       result.data.csrfToken = csrfToken;
     }
     return result.data;
+  }
+  @Public()
+  @Post('admin-setup/context')
+  @HttpCode(200)
+  @ApiOperation({
+    summary:
+      'Inspect a single-use operator invitation without consuming it. No session or account mutation.',
+  })
+  @ApiSuccess(AdminSetupContextDto)
+  adminContext(@Body() body: TokenDto, @Req() request: Request) {
+    return this.adminSetup.context(body.token, context(request).ip);
+  }
+  @Public()
+  @Post('admin-setup/accept')
+  @HttpCode(200)
+  @ApiOperation({
+    summary:
+      'Consume an account-bound invitation and confirm email ownership plus password. Only a restricted administrator TOTP enrollment challenge is issued.',
+  })
+  @ApiSuccess(MfaFlowResponseDto)
+  acceptAdminSetup(@Body() body: AdminSetupAcceptDto, @Req() request: Request) {
+    return this.adminSetup.accept(body, context(request));
   }
   @Public()
   @Post('register')
