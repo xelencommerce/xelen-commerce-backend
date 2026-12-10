@@ -10,7 +10,6 @@ import {
 import { ApiError, invalidCredentials } from '../../common/exceptions/api-error.js';
 import type { AuthenticatedUser, RequestContext } from '../../types/auth.js';
 import type { FactorKind } from '../../generated/prisma/client.js';
-import { StagingAdminReview } from './staging-admin-review.js';
 export interface AuthenticationResult {
   data: Record<string, unknown>;
   refresh?: { token: string; expiresAt: Date };
@@ -30,7 +29,6 @@ export class SessionService {
     private readonly config: Configuration,
     private readonly crypto: CryptoService,
     private readonly jwt: JwtService,
-    private readonly review: StagingAdminReview,
   ) {}
   private async sign(
     userId: string,
@@ -103,26 +101,13 @@ export class SessionService {
         },
       },
     });
-    if (!session) throw invalidCredentials();
-    const roles = session.user.platformRoles.map((item) => item.role.name);
-    const reviewUntil =
-      session.mfaKind === null
-        ? this.review.until({ email: session.user.email, roles })
-        : undefined;
-    if (session.mfaKind === null && !reviewUntil) throw invalidCredentials();
+    if (!session || session.mfaKind === null) throw invalidCredentials();
     return {
       userId,
       sessionId,
       email: session.user.email,
       mfaKind: session.mfaKind,
-      roles,
-      ...(reviewUntil
-        ? {
-            reviewExpiresAt: new Date(
-              Math.min(reviewUntil.getTime(), session.expiresAt.getTime()),
-            ).toISOString(),
-          }
-        : {}),
+      roles: session.user.platformRoles.map((item) => item.role.name),
       permissions: [
         ...new Set(
           session.user.platformRoles.flatMap((item) =>
@@ -180,38 +165,23 @@ export class SessionService {
           permissions: item.role.permissions.map((permission) => permission.permission.key),
         })),
       dashboard: principal.roles.includes('SUPER_ADMIN') ? '/admin/master-dashboard' : '/merchant',
-      mfaVerified: principal.mfaKind !== null,
+      mfaVerified: true,
       emailVerified: true,
       mfaMethod: principal.mfaKind,
-      ...(principal.reviewExpiresAt
-        ? { stagingReview: { expiresAt: principal.reviewExpiresAt } }
-        : {}),
     };
   }
   async issue(
     tx: Transaction,
     userId: string,
-    mfaKind: FactorKind | null,
+    mfaKind: FactorKind,
     remember: boolean,
     context: RequestContext,
   ): Promise<AuthenticationResult> {
-    let expiresAt = new Date(
+    const expiresAt = new Date(
       Date.now() +
         (remember ? this.config.values.JWT_REMEMBER_TTL : this.config.values.JWT_REFRESH_TTL) *
           1000,
     );
-    if (mfaKind === null) {
-      const user = await tx.user.findUniqueOrThrow({
-        where: { id: userId },
-        include: { platformRoles: { include: { role: true } } },
-      });
-      const until = this.review.until({
-        email: user.email,
-        roles: user.platformRoles.map((item) => item.role.name),
-      });
-      if (!until || user.status !== 'ACTIVE' || !user.emailVerifiedAt) throw invalidCredentials();
-      expiresAt = new Date(Math.min(expiresAt.getTime(), until.getTime(), Date.now() + 86400000));
-    }
     const session = await tx.session.create({
       data: {
         userId,
@@ -232,7 +202,7 @@ export class SessionService {
     await tx.auditLog.create({
       data: {
         actorId: userId,
-        action: mfaKind === null ? 'STAGING_ADMIN_REVIEW_SESSION_CREATED' : 'SESSION_CREATED',
+        action: 'SESSION_CREATED',
         entityId: session.id,
         requestId: context.requestId,
       },
@@ -267,23 +237,16 @@ export class SessionService {
       await tx.$queryRaw`SELECT "id" FROM "Session" WHERE "id" = ${claims.sid}::uuid FOR UPDATE`;
       const session = await tx.session.findUnique({
         where: { id: claims.sid },
-        include: { user: { include: { platformRoles: { include: { role: true } } } } },
+        include: { user: true },
       });
       if (
         !session ||
+        session.mfaKind === null ||
         session.userId !== claims.sub ||
         session.revokedAt ||
         session.expiresAt <= new Date() ||
         session.user.status !== 'ACTIVE' ||
         !session.user.emailVerifiedAt
-      )
-        return null;
-      if (
-        session.mfaKind === null &&
-        !this.review.until({
-          email: session.user.email,
-          roles: session.user.platformRoles.map((item) => item.role.name),
-        })
       )
         return null;
       const token = await tx.refreshToken.findUnique({ where: { id: claims.jti } });

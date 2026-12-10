@@ -4,8 +4,7 @@ export interface AuthenticatedUser {
   email: string;
   roles: string[];
   permissions: string[];
-  mfaKind: 'TOTP' | 'SMS' | 'RECOVERY' | null;
-  reviewExpiresAt?: string;
+  mfaKind: 'TOTP' | 'SMS' | 'RECOVERY';
 }
 export interface TenantContext {
   userId: string;

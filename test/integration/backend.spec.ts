@@ -19,7 +19,6 @@ import { PasswordService } from '../../src/modules/auth/password.service.js';
 import { RateLimiter } from '../../src/infrastructure/database/rate-limiter.service.js';
 import { seedStagingFixtures, stagingFixtures } from '../../scripts/staging-fixtures.js';
 import { convertMerchantToSuperAdmin } from '../../scripts/convert-admin-account.js';
-import { StagingAdminReview } from '../../src/modules/auth/staging-admin-review.js';
 
 class TestDelivery {
   failEmail = false;
@@ -81,19 +80,6 @@ describe('PostgreSQL-backed security and API integration', () => {
   let merchantA: Identity;
   let merchantB: Identity;
   let superAdmin: Identity;
-  let reviewEmail: string | undefined;
-  let reviewUntil: Date | undefined;
-  // Policy gates are tested separately against real configuration. This override never points tests at Neon.
-  const reviewPolicy = {
-    until(user: { email: string; roles: string[] }) {
-      return user.email === reviewEmail &&
-        user.roles.includes('SUPER_ADMIN') &&
-        reviewUntil &&
-        reviewUntil > new Date()
-        ? reviewUntil
-        : undefined;
-    },
-  };
   const post = (path: string) => request(app.getHttpServer()).post(`${prefix}${path}`);
   const get = (path: string, user?: Identity) => {
     const query = request(app.getHttpServer()).get(`${prefix}${path}`);
@@ -231,8 +217,6 @@ describe('PostgreSQL-backed security and API integration', () => {
     const module = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(DeliveryService)
       .useValue(delivery)
-      .overrideProvider(StagingAdminReview)
-      .useValue(reviewPolicy)
       .compile();
     app = module.createNestApplication({ bodyParser: false, logger: false });
     configureApplication(app);
@@ -241,8 +225,6 @@ describe('PostgreSQL-backed security and API integration', () => {
     crypto = app.get(CryptoService);
   });
   beforeEach(async () => {
-    reviewEmail = undefined;
-    reviewUntil = undefined;
     if (db) await db.rateLimitBucket.deleteMany();
   });
   afterAll(async () => {
@@ -1335,63 +1317,11 @@ describe('PostgreSQL-backed security and API integration', () => {
     await admin.query('UPDATE "Merchant" SET name=$1 WHERE id=$2', [fixture.name, fixture.id]);
   });
 
-  test('temporary password review requires the correct password and role; has no MFA, expires, refreshes and revokes without weakening platform or tenant access', async () => {
+  test('rejects historical password-only sessions and requires the enrolled factor on the next login', async () => {
     const identity = await registerTotp();
-    const originalFactor = await db.mfaMethod.findFirstOrThrow({
-      where: { userId: identity.id, kind: 'TOTP' },
-    });
-    reviewEmail = identity.email;
-    reviewUntil = new Date(Date.now() + 3600000);
-    // Matching email alone never promotes a merchant or skips its factors.
-    expect((await loginFlow(identity)).status).toBe('MFA_REQUIRED');
-    await admin.query(
-      'INSERT INTO "UserRole" ("userId","roleId") SELECT $1,id FROM "Role" WHERE name=$2',
-      [identity.id, 'SUPER_ADMIN'],
-    );
-    await post('/auth/login')
-      .send({ email: identity.email, password: 'Wrong-password1!' })
-      .expect(401);
-    const result = await post('/auth/login')
-      .send({ email: identity.email, password, remember: true })
-      .expect(200);
-    expect(result.body.data.status).toBe('AUTHENTICATED');
-    expect(result.body.data.challengeToken).toBeUndefined();
-    expect(result.body.data.recoveryCodes).toBeUndefined();
-    Object.assign(identity, issued(result));
-    const me = (await get('/auth/me', identity).expect(200)).body.data;
-    expect(me).toMatchObject({
-      mfaMethod: null,
-      mfaVerified: false,
-      emailVerified: true,
-      roles: ['SUPER_ADMIN'],
-      stagingReview: { expiresAt: reviewUntil.toISOString() },
-    });
-    const stored = await db.session.findFirstOrThrow({
-      where: { userId: identity.id, mfaKind: null },
-    });
-    expect(stored.expiresAt <= reviewUntil).toBe(true);
-    await get('/super-admin/dashboard/overview', identity).expect(403);
-    await get(`/merchants/${identity.tenantId}/business-profile`, identity).expect(403);
-    expect(
-      (await db.mfaMethod.findUniqueOrThrow({ where: { id: originalFactor.id } })).secretCipher,
-    ).toBe(originalFactor.secretCipher);
-    expect(
-      (
-        await admin.query(
-          'SELECT count(*)::int AS count FROM "AuditLog" WHERE "actorId"=$1 AND action=$2',
-          [identity.id, 'STAGING_ADMIN_REVIEW_SESSION_CREATED'],
-        )
-      ).rows[0].count,
-    ).toBe(1);
-    const refreshed = await post('/auth/refresh')
-      .set('Cookie', identity.cookies)
-      .set('Origin', origin)
-      .set('X-CSRF-Token', identity.csrf)
-      .send({})
-      .expect(200);
-    Object.assign(identity, issued(refreshed));
     await get('/auth/me', identity).expect(200);
-    reviewUntil = new Date(Date.now() - 1);
+    const claims = app.get(JwtService).decode<{ sid: string }>(identity.access);
+    await admin.query('UPDATE "Session" SET "mfaKind"=NULL WHERE id=$1', [claims.sid]);
     await get('/auth/me', identity).expect(401);
     await post('/auth/refresh')
       .set('Cookie', identity.cookies)
@@ -1399,21 +1329,11 @@ describe('PostgreSQL-backed security and API integration', () => {
       .set('X-CSRF-Token', identity.csrf)
       .send({})
       .expect(401);
-    reviewUntil = new Date(Date.now() + 3600000);
-    const again = await post('/auth/login').send({ email: identity.email, password }).expect(200);
-    Object.assign(identity, issued(again));
-    reviewEmail = undefined;
-    await get('/auth/me', identity).expect(401);
-    reviewEmail = identity.email;
-    await post('/auth/logout')
-      .auth(identity.access, { type: 'bearer' })
-      .set('Cookie', identity.cookies)
-      .set('Origin', origin)
-      .set('X-CSRF-Token', identity.csrf)
-      .send({})
-      .expect(200);
-    await get('/auth/me', identity).expect(401);
-    reviewEmail = undefined;
     expect((await loginFlow(identity)).status).toBe('MFA_REQUIRED');
+    await loginTotp(identity);
+    expect((await get('/auth/me', identity).expect(200)).body.data).toMatchObject({
+      mfaVerified: true,
+      mfaMethod: 'TOTP',
+    });
   });
 });

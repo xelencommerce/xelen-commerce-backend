@@ -111,17 +111,7 @@ export class CurrentUserResponseDto {
   @ApiProperty({ type: [String] }) permissions!: string[];
   @ApiProperty({ type: [MembershipResponseDto] }) memberships!: MembershipResponseDto[];
   @ApiProperty() dashboard!: string;
-  @ApiProperty({
-    description: 'False only for an explicitly authorized, expiring staging UI-review session.',
-  })
-  mfaVerified!: boolean;
+  @ApiProperty({ enum: [true] }) mfaVerified!: boolean;
   @ApiProperty({ enum: [true] }) emailVerified!: boolean;
-  @ApiProperty({ enum: ['TOTP', 'SMS', 'RECOVERY'], nullable: true }) mfaMethod!: string | null;
-  @ApiPropertyOptional({
-    type: 'object',
-    properties: { expiresAt: { type: 'string', format: 'date-time' } },
-    description:
-      'Temporary staging UI review only. Does not authorize platform/merchant APIs or claim MFA.',
-  })
-  stagingReview?: { expiresAt: string };
+  @ApiProperty({ enum: ['TOTP', 'SMS', 'RECOVERY'] }) mfaMethod!: string;
 }

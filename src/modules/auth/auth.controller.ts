@@ -185,17 +185,11 @@ export class AuthController {
   @Post('login')
   @HttpCode(200)
   @ApiOperation({
-    summary:
-      'Verify password and return an MFA challenge. Explicitly configured staging UI reviewers may receive a restricted password-only session.',
+    summary: 'Verify password and return a scoped MFA challenge; no access/refresh tokens yet.',
   })
-  @ApiSuccess(MfaFlowResponseDto, 200, [VerifiedResponseDto])
-  async login(
-    @Body() body: LoginDto,
-    @Req() request: Request,
-    @Res({ passthrough: true }) response: Response,
-  ) {
-    const result = await this.auth.login(body, context(request));
-    return 'data' in result ? this.complete(result, response) : result;
+  @ApiSuccess(MfaFlowResponseDto, 200)
+  login(@Body() body: LoginDto, @Req() request: Request) {
+    return this.auth.login(body, context(request));
   }
   @Public()
   @Post('mfa/challenge')

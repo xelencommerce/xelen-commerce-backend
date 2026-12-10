@@ -12,7 +12,6 @@ import { DeliveryService } from '../src/infrastructure/email/delivery.service.js
 import { EmailOutboxService } from '../src/infrastructure/email/email-outbox.service.js';
 import { Public } from '../src/common/decorators/access.js';
 import { ApiError } from '../src/common/exceptions/api-error.js';
-import { StagingAdminReview } from '../src/modules/auth/staging-admin-review.js';
 for (const name of ['TEST_DATABASE_URL', 'TEST_MIGRATION_DATABASE_URL']) {
   const value = new URL(process.env[name] ?? '');
   if (!['127.0.0.1', 'localhost'].includes(value.hostname) || value.pathname !== '/xelen_test')
@@ -41,7 +40,6 @@ process.once('SIGINT', () => {
   void operator.end();
 });
 const inbox = new Map<string, { purpose: string; token: string }[]>();
-const reviewEmails = new Map<string, Date>();
 const fixtureDelivery = {
   requireEmail() {},
   requireSms() {
@@ -63,29 +61,6 @@ class TestInbox {
     private readonly outbox: EmailOutboxService,
     private readonly db: DatabaseService,
   ) {}
-  @Public()
-  @Post('review-access')
-  async reviewAccess(@Body('email') email: string, @Body('enabled') enabled: boolean) {
-    if (
-      typeof email !== 'string' ||
-      !/^workspace-operator-[0-9a-f-]{36}@example\.test$/.test(email)
-    )
-      throw new ApiError(403, 'FIXTURE_ONLY', 'Fixture account required.');
-    const existing = await this.db.user.findUnique({
-      where: { email },
-      include: { platformRoles: { include: { role: true } } },
-    });
-    if (
-      !existing ||
-      existing.status !== 'ACTIVE' ||
-      !existing.emailVerifiedAt ||
-      !existing.platformRoles.some((item) => item.role.name === 'SUPER_ADMIN')
-    )
-      throw new ApiError(403, 'FIXTURE_ONLY', 'Verified operator fixture required.');
-    if (enabled) reviewEmails.set(email, new Date(Date.now() + 3600000));
-    else reviewEmails.delete(email);
-    return { status: 'FIXTURE_REVIEW_UPDATED' };
-  }
   @Public()
   @Post('platform-role')
   async platformRole(@Body('email') email: string) {
@@ -118,13 +93,6 @@ class TestInbox {
 const module = await Test.createTestingModule({ imports: [AppModule], controllers: [TestInbox] })
   .overrideProvider(DeliveryService)
   .useValue(fixtureDelivery)
-  .overrideProvider(StagingAdminReview)
-  .useValue({
-    until(user: { email: string; roles: string[] }) {
-      const until = reviewEmails.get(user.email);
-      return user.roles.includes('SUPER_ADMIN') && until && until > new Date() ? until : undefined;
-    },
-  })
   .compile();
 const app = module.createNestApplication({ bodyParser: false, logger: false });
 configureApplication(app);
