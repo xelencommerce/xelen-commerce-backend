@@ -43,6 +43,8 @@ const schema = z
     EMAIL_FROM_NAME: z.string().trim().min(1).max(100).default('Xelen Commerce'),
     BREVO_API_KEY: z.string().default(''),
     AUTH_PROXY_SECRET: z.string().default(''),
+    STAGING_ADMIN_REVIEW_EMAIL: z.union([z.literal(''), z.email()]).default(''),
+    STAGING_ADMIN_REVIEW_UNTIL: z.union([z.literal(''), z.iso.datetime()]).default(''),
     SMTP_HOST: z.string().default('127.0.0.1'),
     SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(51025),
     SMTP_USER: z.string().default(''),
@@ -55,6 +57,21 @@ const schema = z
   })
   .superRefine((env, context) => {
     const production = env.NODE_ENV === 'production' || env.NODE_ENV === 'staging';
+    if (env.STAGING_ADMIN_REVIEW_EMAIL || env.STAGING_ADMIN_REVIEW_UNTIL) {
+      if (
+        env.NODE_ENV === 'production' ||
+        env.DATABASE_ENVIRONMENT !== 'staging' ||
+        !env.STAGING_ADMIN_REVIEW_EMAIL ||
+        !env.STAGING_ADMIN_REVIEW_UNTIL ||
+        Date.parse(env.STAGING_ADMIN_REVIEW_UNTIL) > Date.now() + 86400000
+      )
+        context.addIssue({
+          code: 'custom',
+          path: ['STAGING_ADMIN_REVIEW_UNTIL'],
+          message:
+            'Review access requires staging, one email and a fixed cutoff within 24 hours; production is forbidden.',
+        });
+    }
     if (env.EMAIL_PROVIDER === 'brevo' && !env.BREVO_API_KEY.trim())
       context.addIssue({
         code: 'custom',

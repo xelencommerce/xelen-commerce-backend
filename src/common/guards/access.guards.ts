@@ -65,6 +65,12 @@ export class TenantGuard implements CanActivate {
       throw new ApiError(400, 'INVALID_TENANT', 'Use a valid merchant identifier.');
     if (!user)
       throw new ApiError(401, 'AUTHENTICATION_REQUIRED', 'Sign in to access this resource.');
+    if (user.mfaKind === null)
+      throw new ApiError(
+        403,
+        'MFA_REQUIRED',
+        'Temporary review sessions cannot access merchant APIs.',
+      );
     const membership = await this.db.actor(user.userId, (tx) =>
       tx.merchantMembership.findFirst({
         where: { tenantId, userId: user.userId, status: 'ACTIVE' },

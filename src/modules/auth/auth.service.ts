@@ -15,6 +15,8 @@ import {
 } from '../../common/exceptions/api-error.js';
 import type { RegisterDto, LoginDto, ResetPasswordDto } from './dto/auth.dto.js';
 import type { AuthenticatedUser, RequestContext } from '../../types/auth.js';
+import { SessionService } from './session.service.js';
+import { StagingAdminReview } from './staging-admin-review.js';
 const accepted = {
   status: 'REQUEST_ACCEPTED',
   resendAfter: 45,
@@ -31,6 +33,8 @@ export class AuthService {
     private readonly limiter: RateLimiter,
     private readonly emails: EmailOutboxService,
     private readonly registrations: RegistrationFlowService,
+    private readonly review: StagingAdminReview,
+    private readonly sessions: SessionService,
   ) {}
   async register(input: RegisterDto, context: RequestContext, previousCookie?: string) {
     await this.limiter.hit('registration-ip', context.ip, 5, 3600);
@@ -255,7 +259,7 @@ export class AuthService {
     return this.db.auth(user.id, async (tx) => {
       const current = await tx.user.findUniqueOrThrow({
         where: { id: user.id },
-        include: { methods: true },
+        include: { methods: true, platformRoles: { include: { role: true } } },
       });
       if (
         current.passwordHash !== user.passwordHash ||
@@ -268,6 +272,14 @@ export class AuthService {
         where: { id: user.id },
         data: { failedLogins: 0, lockedUntil: null },
       });
+      if (
+        this.review.until({
+          email: current.email,
+          roles: current.platformRoles.map((item) => item.role.name),
+        })
+      ) {
+        return this.sessions.issue(tx, current.id, null, false, context);
+      }
       return this.mfa.issue(
         tx,
         user.id,

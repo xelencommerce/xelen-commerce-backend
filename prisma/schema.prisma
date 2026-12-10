@@ -153,7 +153,8 @@ model UserRole {
 model Session {
   id              String         @id @default(uuid()) @db.Uuid
   userId          String         @db.Uuid
-  mfaKind         FactorKind
+  // Null is an explicitly restricted, temporary staging UI-review session; never verified MFA.
+  mfaKind         FactorKind?
   authenticatedAt DateTime       @default(now()) @db.Timestamptz(3)
   expiresAt       DateTime       @db.Timestamptz(3)
   revokedAt       DateTime?      @db.Timestamptz(3)

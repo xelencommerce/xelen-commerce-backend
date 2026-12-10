@@ -1129,7 +1129,14 @@
                       ]
                     },
                     "data": {
-                      "$ref": "#/components/schemas/MfaFlowResponseDto"
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/MfaFlowResponseDto"
+                        },
+                        {
+                          "$ref": "#/components/schemas/VerifiedResponseDto"
+                        }
+                      ]
                     },
                     "meta": {
                       "type": "object",
@@ -1238,7 +1245,7 @@
             }
           }
         },
-        "summary": "Verify password and return a scoped MFA challenge; no access/refresh tokens yet.",
+        "summary": "Verify password and return an MFA challenge. Explicitly configured staging UI reviewers may receive a restricted password-only session.",
         "tags": [
           "Authentication"
         ]
@@ -5939,6 +5946,49 @@
           "status"
         ]
       },
+      "VerifiedResponseDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "AUTHENTICATED",
+              "MFA_ENROLLED",
+              "REAUTHENTICATED"
+            ],
+            "description": "Only AUTHENTICATED includes an access token and refresh cookie."
+          },
+          "accessToken": {
+            "type": "string"
+          },
+          "tokenType": {
+            "type": "string",
+            "enum": [
+              "Bearer"
+            ]
+          },
+          "expiresIn": {
+            "type": "number"
+          },
+          "csrfToken": {
+            "type": "string"
+          },
+          "reauthToken": {
+            "type": "string",
+            "description": "One-use, session-bound grant for a sensitive MFA operation."
+          },
+          "recoveryCodes": {
+            "description": "Disclosed once on initial enrollment. Store safely offline.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
       "LoginDto": {
         "type": "object",
         "properties": {
@@ -6018,49 +6068,6 @@
         "required": [
           "challengeToken",
           "method"
-        ]
-      },
-      "VerifiedResponseDto": {
-        "type": "object",
-        "properties": {
-          "status": {
-            "type": "string",
-            "enum": [
-              "AUTHENTICATED",
-              "MFA_ENROLLED",
-              "REAUTHENTICATED"
-            ],
-            "description": "Only AUTHENTICATED includes an access token and refresh cookie."
-          },
-          "accessToken": {
-            "type": "string"
-          },
-          "tokenType": {
-            "type": "string",
-            "enum": [
-              "Bearer"
-            ]
-          },
-          "expiresIn": {
-            "type": "number"
-          },
-          "csrfToken": {
-            "type": "string"
-          },
-          "reauthToken": {
-            "type": "string",
-            "description": "One-use, session-bound grant for a sensitive MFA operation."
-          },
-          "recoveryCodes": {
-            "description": "Disclosed once on initial enrollment. Store safely offline.",
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "status"
         ]
       },
       "VerifyMfaDto": {
@@ -6324,9 +6331,7 @@
           },
           "mfaVerified": {
             "type": "boolean",
-            "enum": [
-              true
-            ]
+            "description": "False only for an explicitly authorized, expiring staging UI-review session."
           },
           "emailVerified": {
             "type": "boolean",
@@ -6340,7 +6345,18 @@
               "TOTP",
               "SMS",
               "RECOVERY"
-            ]
+            ],
+            "nullable": true
+          },
+          "stagingReview": {
+            "type": "object",
+            "properties": {
+              "expiresAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "description": "Temporary staging UI review only. Does not authorize platform/merchant APIs or claim MFA."
           }
         },
         "required": [
