@@ -1,5 +1,10 @@
 import { Module } from '@nestjs/common';
+import { PaymentsModule } from './payments/payments.module.js';
 import { DashboardController } from './dashboard.controller.js';
 import { DashboardService } from './dashboard.service.js';
-@Module({ controllers: [DashboardController], providers: [DashboardService] })
+@Module({
+  imports: [PaymentsModule],
+  controllers: [DashboardController],
+  providers: [DashboardService],
+})
 export class SuperAdminModule {}

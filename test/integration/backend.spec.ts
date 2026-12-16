@@ -85,6 +85,7 @@ describe('PostgreSQL-backed security and API integration', () => {
   let merchantA: Identity;
   let merchantB: Identity;
   let superAdmin: Identity;
+  let superAdminRecoveryAccess: string;
   const post = (path: string) => request(app.getHttpServer()).post(`${prefix}${path}`);
   const get = (path: string, user?: Identity) => {
     const query = request(app.getHttpServer()).get(`${prefix}${path}`);
@@ -210,6 +211,7 @@ describe('PostgreSQL-backed security and API integration', () => {
         throw new Error('Tests only permit the isolated local xelen_test database.');
     }
     process.env.NODE_ENV = 'test';
+    process.env.PAYMENTS_DATA_SOURCE = 'figma-sample';
     process.env.DATABASE_URL = runtime;
     process.env.REDIS_URL = '';
     // Delivery is driven explicitly below; do not start the real provider's background timer.
@@ -784,9 +786,249 @@ describe('PostgreSQL-backed security and API integration', () => {
     const recovered = await post('/auth/mfa/verify')
       .send({ challengeToken: flow.challengeToken, code: superAdmin.recoveryCodes[0] })
       .expect(200);
+    superAdminRecoveryAccess = issued(recovered).access;
     await get('/super-admin/dashboard/metrics', { ...superAdmin, ...issued(recovered) }).expect(
       403,
     );
+  });
+  test('Payments sample lists, details, pagination and exports match the frontend references', async () => {
+    const catalog = await get('/super-admin/payments/catalog', superAdmin).expect(200);
+    expect(catalog.headers['cache-control']).toBe('no-store');
+    expect(catalog.body.data).toMatchObject({
+      dataSource: 'FIGMA_SAMPLE',
+      isSample: true,
+      persistent: false,
+    });
+    expect(
+      Object.fromEntries(
+        catalog.body.data.sections.map((row: { section: string; total: number }) => [
+          row.section,
+          row.total,
+        ]),
+      ),
+    ).toEqual({
+      ledger: 1196,
+      settlements: 1196,
+      pending: 1196,
+      refunds: 1196,
+      chargebacks: 238,
+      failed: 156,
+    });
+    for (const section of [
+      'ledger',
+      'settlements',
+      'pending',
+      'refunds',
+      'chargebacks',
+      'failed',
+    ]) {
+      const list = await get(
+        `/super-admin/payments/records/${section}?pageSize=10`,
+        superAdmin,
+      ).expect(200);
+      expect(list.body.data.items).toHaveLength(10);
+      expect(list.body.data.pagination.page).toBe(1);
+    }
+    const last = await get('/super-admin/payments/records/failed?page=16', superAdmin).expect(200);
+    expect(last.body.data.items).toHaveLength(6);
+    const filtered = await get(
+      '/super-admin/payments/records/failed?customers=Sarah%20Mitchell&reasons=Insufficient%20funds&minimum=2400&maximum=40000',
+      superAdmin,
+    ).expect(200);
+    expect(filtered.body.data.items.map((row: { id: string }) => row.id)).toEqual(['TXN-78341']);
+    const detail = await get('/super-admin/payments/records/ledger/TXN-89453', superAdmin).expect(
+      200,
+    );
+    expect(detail.body.data.overview).toMatchObject({
+      amountCents: 34200,
+      feesCents: 992,
+      netCents: 33208,
+    });
+    const other = await get('/super-admin/payments/records/ledger/TXN-89462', superAdmin).expect(
+      200,
+    );
+    expect(other.body.data.bank).toBeNull();
+    expect(other.body.data.associatedOrder).toBeNull();
+    const related = await get(
+      '/super-admin/payments/records/settlements/STL-88453/transactions?pageSize=9',
+      superAdmin,
+    ).expect(200);
+    expect(related.body.data.pagination.total).toBe(23);
+    expect(related.body.data.items).toHaveLength(9);
+    const csv = await get('/super-admin/payments/exports/refunds/RFD-10234', superAdmin).expect(
+      200,
+    );
+    expect(csv.body.data.content).toContain('Figma sample');
+    expect(csv.body.data.content).toContain('TXN-89456');
+    await get('/super-admin/payments/records/unknown', superAdmin).expect(404);
+    await get('/super-admin/payments/records/ledger/unknown', superAdmin).expect(404);
+  });
+  test('Payments sample authorization, validated filters and source gating fail closed', async () => {
+    await get('/super-admin/payments/catalog').expect(401);
+    await get('/super-admin/payments/catalog', merchantA).expect(403);
+    await get('/super-admin/payments/risk-flags', {
+      ...superAdmin,
+      access: superAdminRecoveryAccess,
+    }).expect(403);
+    for (const query of [
+      'from=2027-02-30',
+      'minimum=400&maximum=20',
+      'pageSize=1000',
+      'page=-1',
+      'minimum=1.5',
+      'sort=DROP_TABLE',
+      'extra=1',
+      'from=2027-07-16&to=2027-07-15',
+    ])
+      await get('/super-admin/payments/records/ledger?' + query, superAdmin).expect(400);
+    await get('/super-admin/payments/risk-flags?minimum=0', superAdmin).expect(400);
+    const config = app.get(Configuration);
+    const previous = config.values.PAYMENTS_DATA_SOURCE;
+    try {
+      config.values.PAYMENTS_DATA_SOURCE = 'unavailable';
+      const response = await get('/super-admin/payments/catalog', superAdmin).expect(503);
+      expect(response.body.error.code).toBe('PAYMENTS_SOURCE_UNAVAILABLE');
+    } finally {
+      config.values.PAYMENTS_DATA_SOURCE = previous;
+    }
+    const audits = await admin.query(
+      'SELECT count(*)::int AS count FROM "AuditLog" WHERE "actorId"=$1 AND action LIKE $2',
+      [superAdmin.id, 'PLATFORM_PAYMENTS_SAMPLE_%'],
+    );
+    expect(audits.rows[0].count).toBeGreaterThan(10);
+  });
+  test('Payments sample actions validate only, require CSRF with cookies and preserve the original records', async () => {
+    const preview = (path: string, body: object) =>
+      post('/super-admin/payments/' + path)
+        .auth(superAdmin.access, { type: 'bearer' })
+        .send(body);
+    const cancelled = await preview('sample-actions/records/failed/TXN-78341', {
+      action: 'cancel-retry',
+    }).expect(200);
+    expect(cancelled.body.data).toMatchObject({
+      applied: false,
+      status: 'VALIDATED_PREVIEW',
+      proposedStatus: 'No retry',
+    });
+    const original = await get('/super-admin/payments/records/failed/TXN-78341', superAdmin).expect(
+      200,
+    );
+    expect(original.body.data.record.status).toBe('Retry scheduled');
+    await preview('sample-actions/records/ledger/TXN-89453', { action: 'retry' }).expect(400);
+    await preview('sample-actions/records/pending/TXN-88453', {
+      action: 'flag',
+      role: 'SUPER_ADMIN',
+    }).expect(400);
+    await post('/super-admin/payments/sample-actions/records/pending/TXN-88453')
+      .auth(merchantA.access, { type: 'bearer' })
+      .send({ action: 'flag' })
+      .expect(403);
+    await post('/super-admin/payments/sample-actions/records/pending/TXN-88453')
+      .auth(superAdmin.access, { type: 'bearer' })
+      .set('Cookie', superAdmin.cookies)
+      .set('Origin', origin)
+      .send({ action: 'flag' })
+      .expect(403);
+    const csrf = await post('/super-admin/payments/sample-actions/records/pending/TXN-88453')
+      .auth(superAdmin.access, { type: 'bearer' })
+      .set('Cookie', superAdmin.cookies)
+      .set('Origin', origin)
+      .set('X-CSRF-Token', superAdmin.csrf)
+      .send({ action: 'flag' })
+      .expect(200);
+    expect(csrf.body.data.applied).toBe(false);
+    const disabled = await preview('sample-actions/alert-threshold', {
+      minutes: 0,
+      applyToAll: true,
+    }).expect(200);
+    expect(disabled.body.data.proposedFlaggedIds).toHaveLength(0);
+    await preview('sample-actions/alert-threshold', { minutes: 3, applyToAll: true }).expect(400);
+    await preview('sample-actions/alert-threshold', {
+      minutes: 30,
+      applyToAll: false,
+      recordIds: [],
+    }).expect(400);
+    await preview('sample-actions/alert-threshold', {
+      minutes: 30,
+      applyToAll: false,
+      recordIds: ['TXN-88453', 'TXN-88453'],
+    }).expect(400);
+    await preview('sample-actions/risk-flags/FLG-9021/dismiss', { reason: '   ' }).expect(400);
+    const dismiss = await preview('sample-actions/risk-flags/FLG-9021/dismiss', {
+      reason: 'Reviewed illustrative case',
+    }).expect(200);
+    expect(dismiss.body.data.proposedStatus).toBe('Dismissed');
+    await preview('sample-actions/risk-flags/FLG-9021/remove', { unknown: true }).expect(400);
+    await preview('sample-actions/risk-flags/FLG-9021/remove', {}).expect(200);
+    const flag = await get('/super-admin/payments/risk-flags/FLG-9021', superAdmin).expect(200);
+    expect(flag.body.data.flag.status).toBe('Open');
+    await preview('sample-actions/refunds', {
+      settlementId: 'STL-88453',
+      transactionId: 'TXN-89483',
+      reason: 'Item not received',
+      initiatedBy: 'Client',
+    }).expect(200);
+    await preview('sample-actions/refunds', {
+      settlementId: 'STL-88452',
+      transactionId: 'TXN-89483',
+      reason: 'Item not received',
+      initiatedBy: 'Client',
+    }).expect(404);
+    await preview('sample-actions/refunds', {
+      settlementId: 'STL-88453',
+      transactionId: 'TXN-89483',
+      reason: 'invented',
+      initiatedBy: 'Client',
+    }).expect(400);
+  });
+  test('Payments sample risk and reports expose fixed figures without sending mail or storing financial fixtures', async () => {
+    const risk = await get('/super-admin/payments/risk-flags', superAdmin).expect(200);
+    expect(risk.body.data.summary).toEqual({ active: 47, critical: 4, review: 12 });
+    const filtered = await get(
+      '/super-admin/payments/risk-flags?merchants=Apex%20Retail%20Solutions&severities=Critical&flagTypes=High%20refund%20rate',
+      superAdmin,
+    ).expect(200);
+    expect(filtered.body.data.items.map((row: { id: string }) => row.id)).toEqual(['FLG-9021']);
+    const related = await get(
+      '/super-admin/payments/risk-flags/FLG-9021/transactions?pageSize=9',
+      superAdmin,
+    ).expect(200);
+    expect(related.body.data.pagination.total).toBe(23);
+    const missing = await get('/super-admin/payments/risk-flags/FLG-9022', superAdmin).expect(200);
+    expect(missing.body.data.riskProfile).toBeNull();
+    const reports = await get('/super-admin/payments/reports', superAdmin).expect(200);
+    expect(
+      reports.body.data.reports.filter((row: { available: boolean }) => row.available),
+    ).toHaveLength(1);
+    const report = await get(
+      '/super-admin/payments/reports/daily?date=2027-07-16',
+      superAdmin,
+    ).expect(200);
+    expect(report.body.data.kpis[0].value).toBe('12,847');
+    expect(report.body.data.recalculated).toBe(false);
+    expect(
+      report.body.data.hourly.filter((row: { count: number | null }) => row.count !== null),
+    ).toHaveLength(1);
+    const emailsBefore = await db.emailOutbox.count();
+    for (const format of ['csv', 'pdf']) {
+      const response = await post('/super-admin/payments/reports/daily/export')
+        .auth(superAdmin.access, { type: 'bearer' })
+        .send({ date: '2027-07-16', format, email: 'no-delivery@example.test' })
+        .expect(200);
+      expect(response.body.data.emailSent).toBe(false);
+      expect(JSON.stringify(response.body.data)).not.toContain('no-delivery@example.test');
+      if (format === 'pdf') expect(response.body.data.status).toBe('CLIENT_PRINT_REQUIRED');
+      else expect(response.body.data.artifact.content).toContain('1,245,790.40');
+    }
+    expect(await db.emailOutbox.count()).toBe(emailsBefore);
+    await get('/super-admin/payments/reports/daily?date=2027-02-30', superAdmin).expect(400);
+    await post('/super-admin/payments/reports/daily/export')
+      .auth(superAdmin.access, { type: 'bearer' })
+      .send({ date: '2027-07-15', format: 'csv', email: 'bad-address' })
+      .expect(400);
+    const document = await request(app.getHttpServer()).get('/api/docs-json').expect(200);
+    expect(document.body.paths['/api/v1/super-admin/payments/records/{section}'].get).toBeDefined();
+    expect(document.body.components.schemas.SampleDailyReportDto).toBeDefined();
   });
   test('encrypted outbox retries provider failures without delaying or exposing registration', async () => {
     const email = `outbox-${randomUUID()}@example.test`;

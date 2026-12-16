@@ -4,6 +4,7 @@ const secret = z.string().min(64);
 const boolean = z.enum(['true', 'false']).transform((value) => value === 'true');
 const schema = z
   .object({
+    PAYMENTS_DATA_SOURCE: z.enum(['unavailable', 'figma-sample']).default('unavailable'),
     NODE_ENV: z.enum(['development', 'test', 'staging', 'production']).default('development'),
     HOST: z.enum(['127.0.0.1', '0.0.0.0']).default('127.0.0.1'),
     PORT: z.coerce.number().int().min(1).max(65535).default(4000),
@@ -54,6 +55,15 @@ const schema = z
     TWILIO_FROM: z.string().default(''),
   })
   .superRefine((env, context) => {
+    if (
+      env.PAYMENTS_DATA_SOURCE === 'figma-sample' &&
+      (env.NODE_ENV === 'production' || env.DATABASE_ENVIRONMENT === 'production')
+    )
+      context.addIssue({
+        code: 'custom',
+        path: ['PAYMENTS_DATA_SOURCE'],
+        message: 'Figma samples are allowed only in development, testing or staging.',
+      });
     const production = env.NODE_ENV === 'production' || env.NODE_ENV === 'staging';
     if (env.EMAIL_PROVIDER === 'brevo' && !env.BREVO_API_KEY.trim())
       context.addIssue({

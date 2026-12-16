@@ -5981,6 +5981,4027 @@
           "Super Admin dashboard"
         ]
       }
+    },
+    "/api/v1/super-admin/payments/catalog": {
+      "get": {
+        "operationId": "PaymentsController_catalog",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SampleCatalogDto"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "required": [
+                        "requestId"
+                      ],
+                      "properties": {
+                        "requestId": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Fixture version, counts and dropdown choices. Explicit nonproduction opt-in required.",
+        "tags": [
+          "Super Admin payments — nonproduction samples"
+        ]
+      }
+    },
+    "/api/v1/super-admin/payments/records/{section}": {
+      "get": {
+        "operationId": "PaymentsController_list",
+        "parameters": [
+          {
+            "name": "section",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": [
+                "ledger",
+                "settlements",
+                "pending",
+                "refunds",
+                "chargebacks",
+                "failed"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100000,
+              "default": 1,
+              "type": "object"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 10,
+              "type": "number",
+              "enum": [
+                9,
+                10,
+                25,
+                50,
+                100
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "merchants",
+            "required": false,
+            "in": "query",
+            "description": "Pipe-separated exact merchant names",
+            "schema": {
+              "maxLength": 2000,
+              "type": "string"
+            }
+          },
+          {
+            "name": "customers",
+            "required": false,
+            "in": "query",
+            "description": "Pipe-separated exact customer names",
+            "schema": {
+              "maxLength": 2000,
+              "type": "string"
+            }
+          },
+          {
+            "name": "statuses",
+            "required": false,
+            "in": "query",
+            "description": "Pipe-separated exact statuses",
+            "schema": {
+              "maxLength": 500,
+              "type": "string"
+            }
+          },
+          {
+            "name": "methods",
+            "required": false,
+            "in": "query",
+            "description": "Pipe-separated payment methods",
+            "schema": {
+              "maxLength": 500,
+              "type": "string"
+            }
+          },
+          {
+            "name": "reasons",
+            "required": false,
+            "in": "query",
+            "description": "Pipe-separated exact reasons",
+            "schema": {
+              "maxLength": 2000,
+              "type": "string"
+            }
+          },
+          {
+            "name": "flagTypes",
+            "required": false,
+            "in": "query",
+            "description": "Pipe-separated risk flag types",
+            "schema": {
+              "maxLength": 500,
+              "type": "string"
+            }
+          },
+          {
+            "name": "severities",
+            "required": false,
+            "in": "query",
+            "description": "Pipe-separated risk severity names",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "minimum",
+            "required": false,
+            "in": "query",
+            "description": "Minimum USD amount in integer cents",
+            "schema": {
+              "minimum": 0,
+              "maximum": 1000000000000,
+              "type": "number"
+            }
+          },
+          {
+            "name": "maximum",
+            "required": false,
+            "in": "query",
+            "description": "Maximum USD amount in integer cents",
+            "schema": {
+              "minimum": 0,
+              "maximum": 1000000000000,
+              "type": "number"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "resolvedFrom",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "resolvedTo",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "amount",
+                "fees",
+                "status",
+                "timestamp",
+                "merchant",
+                "customer",
+                "reason",
+                "initiatedBy",
+                "pendingMinutes",
+                "resolutionMinutes",
+                "id"
+              ]
+            }
+          },
+          {
+            "name": "direction",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "asc",
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SamplePaymentPageDto"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "required": [
+                        "requestId"
+                      ],
+                      "properties": {
+                        "requestId": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Paginated Figma samples. section: ledger, settlements, pending, refunds, chargebacks or failed. Monetary filters use integer cents.",
+        "tags": [
+          "Super Admin payments — nonproduction samples"
+        ]
+      }
+    },
+    "/api/v1/super-admin/payments/records/{section}/{id}": {
+      "get": {
+        "operationId": "PaymentsController_detail",
+        "parameters": [
+          {
+            "name": "section",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": [
+                "ledger",
+                "settlements",
+                "pending",
+                "refunds",
+                "chargebacks",
+                "failed"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SamplePaymentDetailDto"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "required": [
+                        "requestId"
+                      ],
+                      "properties": {
+                        "requestId": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Known sample details only. Unavailable bank/order/fee data is null.",
+        "tags": [
+          "Super Admin payments — nonproduction samples"
+        ]
+      }
+    },
+    "/api/v1/super-admin/payments/records/{section}/{id}/transactions": {
+      "get": {
+        "operationId": "PaymentsController_related",
+        "parameters": [
+          {
+            "name": "section",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": [
+                "ledger",
+                "settlements",
+                "pending",
+                "refunds",
+                "chargebacks",
+                "failed"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100000,
+              "default": 1,
+              "type": "object"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 10,
+              "type": "number",
+              "enum": [
+                9,
+                10,
+                25,
+                50,
+                100
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "merchants",
+            "required": false,
+            "in": "query",
+            "description": "Pipe-separated exact merchant names",
+            "schema": {
+              "maxLength": 2000,
+              "type": "string"
+            }
+          },
+          {
+            "name": "customers",
+            "required": false,
+            "in": "query",
+            "description": "Pipe-separated exact customer names",
+            "schema": {
+              "maxLength": 2000,
+              "type": "string"
+            }
+          },
+          {
+            "name": "statuses",
+            "required": false,
+            "in": "query",
+            "description": "Pipe-separated exact statuses",
+            "schema": {
+              "maxLength": 500,
+              "type": "string"
+            }
+          },
+          {
+            "name": "methods",
+            "required": false,
+            "in": "query",
+            "description": "Pipe-separated payment methods",
+            "schema": {
+              "maxLength": 500,
+              "type": "string"
+            }
+          },
+          {
+            "name": "reasons",
+            "required": false,
+            "in": "query",
+            "description": "Pipe-separated exact reasons",
+            "schema": {
+              "maxLength": 2000,
+              "type": "string"
+            }
+          },
+          {
+            "name": "flagTypes",
+            "required": false,
+            "in": "query",
+            "description": "Pipe-separated risk flag types",
+            "schema": {
+              "maxLength": 500,
+              "type": "string"
+            }
+          },
+          {
+            "name": "severities",
+            "required": false,
+            "in": "query",
+            "description": "Pipe-separated risk severity names",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "minimum",
+            "required": false,
+            "in": "query",
+            "description": "Minimum USD amount in integer cents",
+            "schema": {
+              "minimum": 0,
+              "maximum": 1000000000000,
+              "type": "number"
+            }
+          },
+          {
+            "name": "maximum",
+            "required": false,
+            "in": "query",
+            "description": "Maximum USD amount in integer cents",
+            "schema": {
+              "minimum": 0,
+              "maximum": 1000000000000,
+              "type": "number"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "resolvedFrom",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "resolvedTo",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "amount",
+                "fees",
+                "status",
+                "timestamp",
+                "merchant",
+                "customer",
+                "reason",
+                "initiatedBy",
+                "pendingMinutes",
+                "resolutionMinutes",
+                "id"
+              ]
+            }
+          },
+          {
+            "name": "direction",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "asc",
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SampleRelatedPageDto"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "required": [
+                        "requestId"
+                      ],
+                      "properties": {
+                        "requestId": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Itemised settlement samples; unavailable relations return available=false, not invented records.",
+        "tags": [
+          "Super Admin payments — nonproduction samples"
+        ]
+      }
+    },
+    "/api/v1/super-admin/payments/exports/{section}": {
+      "get": {
+        "operationId": "PaymentsController_exportList",
+        "parameters": [
+          {
+            "name": "section",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": [
+                "ledger",
+                "settlements",
+                "pending",
+                "refunds",
+                "chargebacks",
+                "failed"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100000,
+              "default": 1,
+              "type": "object"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 10,
+              "type": "number",
+              "enum": [
+                9,
+                10,
+                25,
+                50,
+                100
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "merchants",
+            "required": false,
+            "in": "query",
+            "description": "Pipe-separated exact merchant names",
+            "schema": {
+              "maxLength": 2000,
+              "type": "string"
+            }
+          },
+          {
+            "name": "customers",
+            "required": false,
+            "in": "query",
+            "description": "Pipe-separated exact customer names",
+            "schema": {
+              "maxLength": 2000,
+              "type": "string"
+            }
+          },
+          {
+            "name": "statuses",
+            "required": false,
+            "in": "query",
+            "description": "Pipe-separated exact statuses",
+            "schema": {
+              "maxLength": 500,
+              "type": "string"
+            }
+          },
+          {
+            "name": "methods",
+            "required": false,
+            "in": "query",
+            "description": "Pipe-separated payment methods",
+            "schema": {
+              "maxLength": 500,
+              "type": "string"
+            }
+          },
+          {
+            "name": "reasons",
+            "required": false,
+            "in": "query",
+            "description": "Pipe-separated exact reasons",
+            "schema": {
+              "maxLength": 2000,
+              "type": "string"
+            }
+          },
+          {
+            "name": "flagTypes",
+            "required": false,
+            "in": "query",
+            "description": "Pipe-separated risk flag types",
+            "schema": {
+              "maxLength": 500,
+              "type": "string"
+            }
+          },
+          {
+            "name": "severities",
+            "required": false,
+            "in": "query",
+            "description": "Pipe-separated risk severity names",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "minimum",
+            "required": false,
+            "in": "query",
+            "description": "Minimum USD amount in integer cents",
+            "schema": {
+              "minimum": 0,
+              "maximum": 1000000000000,
+              "type": "number"
+            }
+          },
+          {
+            "name": "maximum",
+            "required": false,
+            "in": "query",
+            "description": "Maximum USD amount in integer cents",
+            "schema": {
+              "minimum": 0,
+              "maximum": 1000000000000,
+              "type": "number"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "resolvedFrom",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "resolvedTo",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "amount",
+                "fees",
+                "status",
+                "timestamp",
+                "merchant",
+                "customer",
+                "reason",
+                "initiatedBy",
+                "pendingMinutes",
+                "resolutionMinutes",
+                "id"
+              ]
+            }
+          },
+          {
+            "name": "direction",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "asc",
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SampleArtifactDto"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "required": [
+                        "requestId"
+                      ],
+                      "properties": {
+                        "requestId": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Attributed CSV content for all matching samples; pagination is deliberately ignored. Returned in the standard JSON envelope.",
+        "tags": [
+          "Super Admin payments — nonproduction samples"
+        ]
+      }
+    },
+    "/api/v1/super-admin/payments/exports/{section}/{id}": {
+      "get": {
+        "operationId": "PaymentsController_exportRecord",
+        "parameters": [
+          {
+            "name": "section",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": [
+                "ledger",
+                "settlements",
+                "pending",
+                "refunds",
+                "chargebacks",
+                "failed"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100000,
+              "default": 1,
+              "type": "object"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 10,
+              "type": "number",
+              "enum": [
+                9,
+                10,
+                25,
+                50,
+                100
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "merchants",
+            "required": false,
+            "in": "query",
+            "description": "Pipe-separated exact merchant names",
+            "schema": {
+              "maxLength": 2000,
+              "type": "string"
+            }
+          },
+          {
+            "name": "customers",
+            "required": false,
+            "in": "query",
+            "description": "Pipe-separated exact customer names",
+            "schema": {
+              "maxLength": 2000,
+              "type": "string"
+            }
+          },
+          {
+            "name": "statuses",
+            "required": false,
+            "in": "query",
+            "description": "Pipe-separated exact statuses",
+            "schema": {
+              "maxLength": 500,
+              "type": "string"
+            }
+          },
+          {
+            "name": "methods",
+            "required": false,
+            "in": "query",
+            "description": "Pipe-separated payment methods",
+            "schema": {
+              "maxLength": 500,
+              "type": "string"
+            }
+          },
+          {
+            "name": "reasons",
+            "required": false,
+            "in": "query",
+            "description": "Pipe-separated exact reasons",
+            "schema": {
+              "maxLength": 2000,
+              "type": "string"
+            }
+          },
+          {
+            "name": "flagTypes",
+            "required": false,
+            "in": "query",
+            "description": "Pipe-separated risk flag types",
+            "schema": {
+              "maxLength": 500,
+              "type": "string"
+            }
+          },
+          {
+            "name": "severities",
+            "required": false,
+            "in": "query",
+            "description": "Pipe-separated risk severity names",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "minimum",
+            "required": false,
+            "in": "query",
+            "description": "Minimum USD amount in integer cents",
+            "schema": {
+              "minimum": 0,
+              "maximum": 1000000000000,
+              "type": "number"
+            }
+          },
+          {
+            "name": "maximum",
+            "required": false,
+            "in": "query",
+            "description": "Maximum USD amount in integer cents",
+            "schema": {
+              "minimum": 0,
+              "maximum": 1000000000000,
+              "type": "number"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "resolvedFrom",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "resolvedTo",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "amount",
+                "fees",
+                "status",
+                "timestamp",
+                "merchant",
+                "customer",
+                "reason",
+                "initiatedBy",
+                "pendingMinutes",
+                "resolutionMinutes",
+                "id"
+              ]
+            }
+          },
+          {
+            "name": "direction",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "asc",
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SampleArtifactDto"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "required": [
+                        "requestId"
+                      ],
+                      "properties": {
+                        "requestId": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "CSV content for one known sample. PDF uses the detail render model on the client.",
+        "tags": [
+          "Super Admin payments — nonproduction samples"
+        ]
+      }
+    },
+    "/api/v1/super-admin/payments/pending/alert-threshold": {
+      "get": {
+        "operationId": "PaymentsController_threshold",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SampleThresholdResponseDto"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "required": [
+                        "requestId"
+                      ],
+                      "properties": {
+                        "requestId": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Super Admin payments — nonproduction samples"
+        ]
+      }
+    },
+    "/api/v1/super-admin/payments/risk-flags": {
+      "get": {
+        "operationId": "PaymentsController_risks",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100000,
+              "default": 1,
+              "type": "object"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 10,
+              "type": "number",
+              "enum": [
+                9,
+                10,
+                25,
+                50,
+                100
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "merchants",
+            "required": false,
+            "in": "query",
+            "description": "Pipe-separated exact merchant names",
+            "schema": {
+              "maxLength": 2000,
+              "type": "string"
+            }
+          },
+          {
+            "name": "customers",
+            "required": false,
+            "in": "query",
+            "description": "Pipe-separated exact customer names",
+            "schema": {
+              "maxLength": 2000,
+              "type": "string"
+            }
+          },
+          {
+            "name": "statuses",
+            "required": false,
+            "in": "query",
+            "description": "Pipe-separated exact statuses",
+            "schema": {
+              "maxLength": 500,
+              "type": "string"
+            }
+          },
+          {
+            "name": "methods",
+            "required": false,
+            "in": "query",
+            "description": "Pipe-separated payment methods",
+            "schema": {
+              "maxLength": 500,
+              "type": "string"
+            }
+          },
+          {
+            "name": "reasons",
+            "required": false,
+            "in": "query",
+            "description": "Pipe-separated exact reasons",
+            "schema": {
+              "maxLength": 2000,
+              "type": "string"
+            }
+          },
+          {
+            "name": "flagTypes",
+            "required": false,
+            "in": "query",
+            "description": "Pipe-separated risk flag types",
+            "schema": {
+              "maxLength": 500,
+              "type": "string"
+            }
+          },
+          {
+            "name": "severities",
+            "required": false,
+            "in": "query",
+            "description": "Pipe-separated risk severity names",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "minimum",
+            "required": false,
+            "in": "query",
+            "description": "Minimum USD amount in integer cents",
+            "schema": {
+              "minimum": 0,
+              "maximum": 1000000000000,
+              "type": "number"
+            }
+          },
+          {
+            "name": "maximum",
+            "required": false,
+            "in": "query",
+            "description": "Maximum USD amount in integer cents",
+            "schema": {
+              "minimum": 0,
+              "maximum": 1000000000000,
+              "type": "number"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "resolvedFrom",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "resolvedTo",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "amount",
+                "fees",
+                "status",
+                "timestamp",
+                "merchant",
+                "customer",
+                "reason",
+                "initiatedBy",
+                "pendingMinutes",
+                "resolutionMinutes",
+                "id"
+              ]
+            }
+          },
+          {
+            "name": "direction",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "asc",
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SampleRiskPageDto"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "required": [
+                        "requestId"
+                      ],
+                      "properties": {
+                        "requestId": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Sample risk flags and summary; supports merchant, severity, type, status and UTC date filtering.",
+        "tags": [
+          "Super Admin payments — nonproduction samples"
+        ]
+      }
+    },
+    "/api/v1/super-admin/payments/risk-flags/{id}": {
+      "get": {
+        "operationId": "PaymentsController_risk",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SampleRiskDetailDto"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "required": [
+                        "requestId"
+                      ],
+                      "properties": {
+                        "requestId": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Super Admin payments — nonproduction samples"
+        ]
+      }
+    },
+    "/api/v1/super-admin/payments/risk-flags/{id}/transactions": {
+      "get": {
+        "operationId": "PaymentsController_riskRelated",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100000,
+              "default": 1,
+              "type": "object"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 10,
+              "type": "number",
+              "enum": [
+                9,
+                10,
+                25,
+                50,
+                100
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "merchants",
+            "required": false,
+            "in": "query",
+            "description": "Pipe-separated exact merchant names",
+            "schema": {
+              "maxLength": 2000,
+              "type": "string"
+            }
+          },
+          {
+            "name": "customers",
+            "required": false,
+            "in": "query",
+            "description": "Pipe-separated exact customer names",
+            "schema": {
+              "maxLength": 2000,
+              "type": "string"
+            }
+          },
+          {
+            "name": "statuses",
+            "required": false,
+            "in": "query",
+            "description": "Pipe-separated exact statuses",
+            "schema": {
+              "maxLength": 500,
+              "type": "string"
+            }
+          },
+          {
+            "name": "methods",
+            "required": false,
+            "in": "query",
+            "description": "Pipe-separated payment methods",
+            "schema": {
+              "maxLength": 500,
+              "type": "string"
+            }
+          },
+          {
+            "name": "reasons",
+            "required": false,
+            "in": "query",
+            "description": "Pipe-separated exact reasons",
+            "schema": {
+              "maxLength": 2000,
+              "type": "string"
+            }
+          },
+          {
+            "name": "flagTypes",
+            "required": false,
+            "in": "query",
+            "description": "Pipe-separated risk flag types",
+            "schema": {
+              "maxLength": 500,
+              "type": "string"
+            }
+          },
+          {
+            "name": "severities",
+            "required": false,
+            "in": "query",
+            "description": "Pipe-separated risk severity names",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "minimum",
+            "required": false,
+            "in": "query",
+            "description": "Minimum USD amount in integer cents",
+            "schema": {
+              "minimum": 0,
+              "maximum": 1000000000000,
+              "type": "number"
+            }
+          },
+          {
+            "name": "maximum",
+            "required": false,
+            "in": "query",
+            "description": "Maximum USD amount in integer cents",
+            "schema": {
+              "minimum": 0,
+              "maximum": 1000000000000,
+              "type": "number"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "resolvedFrom",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "resolvedTo",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "amount",
+                "fees",
+                "status",
+                "timestamp",
+                "merchant",
+                "customer",
+                "reason",
+                "initiatedBy",
+                "pendingMinutes",
+                "resolutionMinutes",
+                "id"
+              ]
+            }
+          },
+          {
+            "name": "direction",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "asc",
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SampleRelatedPageDto"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "required": [
+                        "requestId"
+                      ],
+                      "properties": {
+                        "requestId": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Super Admin payments — nonproduction samples"
+        ]
+      }
+    },
+    "/api/v1/super-admin/payments/reports": {
+      "get": {
+        "operationId": "PaymentsController_reports",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SampleReportCatalogDto"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "required": [
+                        "requestId"
+                      ],
+                      "properties": {
+                        "requestId": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "All five reference report choices. Only Daily has an approved detail contract.",
+        "tags": [
+          "Super Admin payments — nonproduction samples"
+        ]
+      }
+    },
+    "/api/v1/super-admin/payments/reports/daily": {
+      "get": {
+        "operationId": "PaymentsController_daily",
+        "parameters": [
+          {
+            "name": "date",
+            "required": false,
+            "in": "query",
+            "description": "Selection only; Figma figures remain fixed.",
+            "schema": {
+              "format": "date",
+              "default": "2027-07-15",
+              "type": "object"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SampleDailyReportDto"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "required": [
+                        "requestId"
+                      ],
+                      "properties": {
+                        "requestId": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Daily Figma figures stay fixed when selected date changes. Unlabelled hourly counts remain null.",
+        "tags": [
+          "Super Admin payments — nonproduction samples"
+        ]
+      }
+    },
+    "/api/v1/super-admin/payments/reports/daily/export": {
+      "post": {
+        "operationId": "PaymentsController_reportExport",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DailyReportExportDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SampleReportExportDto"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "required": [
+                        "requestId"
+                      ],
+                      "properties": {
+                        "requestId": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "CSV content or client-print model. No PDF renderer, email or report job is invoked.",
+        "tags": [
+          "Super Admin payments — nonproduction samples"
+        ]
+      }
+    },
+    "/api/v1/super-admin/payments/sample-actions/records/{section}/{id}": {
+      "post": {
+        "operationId": "PaymentsController_recordAction",
+        "parameters": [
+          {
+            "name": "section",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": [
+                "ledger",
+                "settlements",
+                "pending",
+                "refunds",
+                "chargebacks",
+                "failed"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SampleRecordActionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SampleActionResponseDto"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "required": [
+                        "requestId"
+                      ],
+                      "properties": {
+                        "requestId": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Validate a flag/remove/retry/cancel-retry preview. Stateless: applied=false; source records never change.",
+        "tags": [
+          "Super Admin payments — nonproduction samples"
+        ]
+      }
+    },
+    "/api/v1/super-admin/payments/sample-actions/risk-flags/{id}/dismiss": {
+      "post": {
+        "operationId": "PaymentsController_dismiss",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DismissSampleFlagDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SampleActionResponseDto"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "required": [
+                        "requestId"
+                      ],
+                      "properties": {
+                        "requestId": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Validate dismissal reason; no compliance record is changed and reason is not stored.",
+        "tags": [
+          "Super Admin payments — nonproduction samples"
+        ]
+      }
+    },
+    "/api/v1/super-admin/payments/sample-actions/risk-flags/{id}/remove": {
+      "post": {
+        "operationId": "PaymentsController_removeFlag",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "maxProperties": 0
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SampleActionResponseDto"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "required": [
+                        "requestId"
+                      ],
+                      "properties": {
+                        "requestId": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Super Admin payments — nonproduction samples"
+        ]
+      }
+    },
+    "/api/v1/super-admin/payments/sample-actions/alert-threshold": {
+      "post": {
+        "operationId": "PaymentsController_previewThreshold",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SampleThresholdDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SampleActionResponseDto"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "required": [
+                        "requestId"
+                      ],
+                      "properties": {
+                        "requestId": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Validate all/selected sample thresholds. Zero disables automatic flags. No setting is persisted.",
+        "tags": [
+          "Super Admin payments — nonproduction samples"
+        ]
+      }
+    },
+    "/api/v1/super-admin/payments/sample-actions/refunds": {
+      "post": {
+        "operationId": "PaymentsController_refund",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SampleRefundDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SampleActionResponseDto"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "required": [
+                        "requestId"
+                      ],
+                      "properties": {
+                        "requestId": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Validate supplied settlement/item/reason references without issuing a refund.",
+        "tags": [
+          "Super Admin payments — nonproduction samples"
+        ]
+      }
     }
   },
   "info": {
@@ -7283,6 +11304,1531 @@
           "availability",
           "items",
           "pagination"
+        ]
+      },
+      "SampleSectionDto": {
+        "type": "object",
+        "properties": {
+          "section": {
+            "type": "string",
+            "enum": [
+              "ledger",
+              "settlements",
+              "pending",
+              "refunds",
+              "chargebacks",
+              "failed"
+            ]
+          },
+          "total": {
+            "type": "number"
+          },
+          "merchants": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "customers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "statuses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "methods": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "section",
+          "total",
+          "merchants",
+          "customers",
+          "statuses",
+          "reasons",
+          "methods"
+        ]
+      },
+      "SampleCatalogDto": {
+        "type": "object",
+        "properties": {
+          "dataSource": {
+            "type": "string",
+            "enum": [
+              "FIGMA_SAMPLE"
+            ]
+          },
+          "isSample": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "USD"
+            ]
+          },
+          "moneyEncoding": {
+            "type": "string",
+            "example": "integer USD cents"
+          },
+          "persistent": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "version": {
+            "type": "string"
+          },
+          "referenceToday": {
+            "type": "string"
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SampleSectionDto"
+            }
+          },
+          "refundReasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "thresholdMinutes": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "riskTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "riskSeverities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "dataSource",
+          "isSample",
+          "currency",
+          "moneyEncoding",
+          "persistent",
+          "version",
+          "referenceToday",
+          "sections",
+          "refundReasons",
+          "thresholdMinutes",
+          "riskTypes",
+          "riskSeverities"
+        ]
+      },
+      "SamplePaymentRowDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "ledger",
+              "settlements",
+              "pending",
+              "refunds",
+              "chargebacks",
+              "failed"
+            ]
+          },
+          "merchant": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number",
+            "description": "USD integer cents",
+            "example": 34200
+          },
+          "status": {
+            "type": "string"
+          },
+          "timestamp": {
+            "type": "string",
+            "description": "UTC date or ISO timestamp"
+          },
+          "customer": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "fees": {
+            "type": "number"
+          },
+          "net": {
+            "type": "number"
+          },
+          "originalTransaction": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "initiatedBy": {
+            "type": "string"
+          },
+          "pendingMinutes": {
+            "type": "number"
+          },
+          "resolutionMinutes": {
+            "type": "number"
+          },
+          "resolvedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "merchant",
+          "amount",
+          "status",
+          "timestamp"
+        ]
+      },
+      "PaymentPaginationDto": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "number"
+          },
+          "pageSize": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          },
+          "totalPages": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "page",
+          "pageSize",
+          "total",
+          "totalPages"
+        ]
+      },
+      "SamplePaymentPageDto": {
+        "type": "object",
+        "properties": {
+          "dataSource": {
+            "type": "string",
+            "enum": [
+              "FIGMA_SAMPLE"
+            ]
+          },
+          "isSample": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "USD"
+            ]
+          },
+          "moneyEncoding": {
+            "type": "string",
+            "example": "integer USD cents"
+          },
+          "persistent": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SamplePaymentRowDto"
+            }
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/PaymentPaginationDto"
+          }
+        },
+        "required": [
+          "dataSource",
+          "isSample",
+          "currency",
+          "moneyEncoding",
+          "persistent",
+          "items",
+          "pagination"
+        ]
+      },
+      "PaymentOverviewDto": {
+        "type": "object",
+        "properties": {
+          "amountCents": {
+            "type": "number"
+          },
+          "feesCents": {
+            "type": "number",
+            "nullable": true
+          },
+          "netCents": {
+            "type": "number",
+            "nullable": true
+          },
+          "processingFeeRateBasisPoints": {
+            "type": "number",
+            "nullable": true
+          },
+          "referenceId": {
+            "type": "string",
+            "nullable": true
+          },
+          "occurredAt": {
+            "type": "string"
+          },
+          "processingTime": {
+            "type": "string",
+            "nullable": true
+          },
+          "batchReference": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "amountCents",
+          "feesCents",
+          "netCents",
+          "processingFeeRateBasisPoints",
+          "referenceId",
+          "occurredAt",
+          "processingTime",
+          "batchReference"
+        ]
+      },
+      "MerchantReferenceDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "profileReference": {
+            "type": "string",
+            "nullable": true,
+            "description": "Frontend sample reference, never a real merchant UUID."
+          },
+          "accountReference": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "name",
+          "profileReference",
+          "accountReference"
+        ]
+      },
+      "SampleCustomerDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "name",
+          "email"
+        ]
+      },
+      "SampleOrderDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "items": {
+            "type": "number"
+          },
+          "totalCents": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "items",
+          "totalCents",
+          "status"
+        ]
+      },
+      "SampleBankDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "accountHolder": {
+            "type": "string"
+          },
+          "accountNumber": {
+            "type": "string"
+          },
+          "sortCode": {
+            "type": "string"
+          },
+          "iban": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "accountHolder",
+          "accountNumber",
+          "sortCode",
+          "iban",
+          "status"
+        ]
+      },
+      "SampleFeeDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "amountCents": {
+            "type": "number"
+          },
+          "rateBasisPoints": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "label",
+          "amountCents",
+          "rateBasisPoints"
+        ]
+      },
+      "TimelineItemDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "displayDate": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "displayDate"
+        ]
+      },
+      "AttachedRiskDto": {
+        "type": "object",
+        "properties": {
+          "subject": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "displayAge": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject",
+          "severity",
+          "description",
+          "displayAge"
+        ]
+      },
+      "SamplePaymentDetailDto": {
+        "type": "object",
+        "properties": {
+          "dataSource": {
+            "type": "string",
+            "enum": [
+              "FIGMA_SAMPLE"
+            ]
+          },
+          "isSample": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "USD"
+            ]
+          },
+          "moneyEncoding": {
+            "type": "string",
+            "example": "integer USD cents"
+          },
+          "persistent": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "record": {
+            "$ref": "#/components/schemas/SamplePaymentRowDto"
+          },
+          "referenceDetailsAvailable": {
+            "type": "boolean"
+          },
+          "overview": {
+            "$ref": "#/components/schemas/PaymentOverviewDto"
+          },
+          "merchant": {
+            "$ref": "#/components/schemas/MerchantReferenceDto"
+          },
+          "customer": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SampleCustomerDto"
+              }
+            ]
+          },
+          "associatedOrder": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SampleOrderDto"
+              }
+            ]
+          },
+          "bank": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SampleBankDto"
+              }
+            ]
+          },
+          "feeBreakdown": {
+            "nullable": true,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SampleFeeDto"
+            }
+          },
+          "timeline": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimelineItemDto"
+            }
+          },
+          "attachedRiskFlags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttachedRiskDto"
+            }
+          },
+          "relatedTransactionsAvailable": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "dataSource",
+          "isSample",
+          "currency",
+          "moneyEncoding",
+          "persistent",
+          "record",
+          "referenceDetailsAvailable",
+          "overview",
+          "merchant",
+          "customer",
+          "associatedOrder",
+          "bank",
+          "feeBreakdown",
+          "timeline",
+          "attachedRiskFlags",
+          "relatedTransactionsAvailable",
+          "note"
+        ]
+      },
+      "SampleRelatedPageDto": {
+        "type": "object",
+        "properties": {
+          "dataSource": {
+            "type": "string",
+            "enum": [
+              "FIGMA_SAMPLE"
+            ]
+          },
+          "isSample": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "USD"
+            ]
+          },
+          "moneyEncoding": {
+            "type": "string",
+            "example": "integer USD cents"
+          },
+          "persistent": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SamplePaymentRowDto"
+            }
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/PaymentPaginationDto"
+          },
+          "available": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "dataSource",
+          "isSample",
+          "currency",
+          "moneyEncoding",
+          "persistent",
+          "items",
+          "pagination",
+          "available"
+        ]
+      },
+      "SampleArtifactDto": {
+        "type": "object",
+        "properties": {
+          "dataSource": {
+            "type": "string",
+            "enum": [
+              "FIGMA_SAMPLE"
+            ]
+          },
+          "isSample": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "USD"
+            ]
+          },
+          "moneyEncoding": {
+            "type": "string",
+            "example": "integer USD cents"
+          },
+          "persistent": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "contentType": {
+            "type": "string",
+            "enum": [
+              "text/csv;charset=utf-8"
+            ]
+          },
+          "content": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "dataSource",
+          "isSample",
+          "currency",
+          "moneyEncoding",
+          "persistent",
+          "fileName",
+          "contentType",
+          "content"
+        ]
+      },
+      "SampleThresholdResponseDto": {
+        "type": "object",
+        "properties": {
+          "dataSource": {
+            "type": "string",
+            "enum": [
+              "FIGMA_SAMPLE"
+            ]
+          },
+          "isSample": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "USD"
+            ]
+          },
+          "moneyEncoding": {
+            "type": "string",
+            "example": "integer USD cents"
+          },
+          "persistent": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "minutes": {
+            "type": "number"
+          },
+          "automaticFlags": {
+            "type": "number"
+          },
+          "rule": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "dataSource",
+          "isSample",
+          "currency",
+          "moneyEncoding",
+          "persistent",
+          "minutes",
+          "automaticFlags",
+          "rule"
+        ]
+      },
+      "SampleRiskFlagDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "merchant": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "Critical",
+              "High",
+              "Medium"
+            ]
+          },
+          "trigger": {
+            "type": "string"
+          },
+          "timestamp": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "Open",
+              "Under review",
+              "Dismissed"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "merchant",
+          "type",
+          "severity",
+          "trigger",
+          "timestamp",
+          "status"
+        ]
+      },
+      "SampleRiskSummaryDto": {
+        "type": "object",
+        "properties": {
+          "active": {
+            "type": "number"
+          },
+          "critical": {
+            "type": "number"
+          },
+          "review": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "active",
+          "critical",
+          "review"
+        ]
+      },
+      "SampleRiskPageDto": {
+        "type": "object",
+        "properties": {
+          "dataSource": {
+            "type": "string",
+            "enum": [
+              "FIGMA_SAMPLE"
+            ]
+          },
+          "isSample": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "USD"
+            ]
+          },
+          "moneyEncoding": {
+            "type": "string",
+            "example": "integer USD cents"
+          },
+          "persistent": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SampleRiskFlagDto"
+            }
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/PaymentPaginationDto"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/SampleRiskSummaryDto"
+          }
+        },
+        "required": [
+          "dataSource",
+          "isSample",
+          "currency",
+          "moneyEncoding",
+          "persistent",
+          "items",
+          "pagination",
+          "summary"
+        ]
+      },
+      "SampleRiskProfileDto": {
+        "type": "object",
+        "properties": {
+          "score": {
+            "type": "number"
+          },
+          "maximumScore": {
+            "type": "number"
+          },
+          "totalFlags30Days": {
+            "type": "number"
+          },
+          "previousDismissed": {
+            "type": "number"
+          },
+          "previousResolved": {
+            "type": "number"
+          },
+          "accountStatus": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "score",
+          "maximumScore",
+          "totalFlags30Days",
+          "previousDismissed",
+          "previousResolved",
+          "accountStatus"
+        ]
+      },
+      "SampleRiskDetailDto": {
+        "type": "object",
+        "properties": {
+          "dataSource": {
+            "type": "string",
+            "enum": [
+              "FIGMA_SAMPLE"
+            ]
+          },
+          "isSample": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "USD"
+            ]
+          },
+          "moneyEncoding": {
+            "type": "string",
+            "example": "integer USD cents"
+          },
+          "persistent": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "flag": {
+            "$ref": "#/components/schemas/SampleRiskFlagDto"
+          },
+          "referenceDetailsAvailable": {
+            "type": "boolean"
+          },
+          "thresholdDescription": {
+            "type": "string",
+            "nullable": true
+          },
+          "merchant": {
+            "$ref": "#/components/schemas/MerchantReferenceDto"
+          },
+          "riskProfile": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SampleRiskProfileDto"
+              }
+            ]
+          },
+          "timeline": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TimelineItemDto"
+            }
+          },
+          "relatedTransactionsAvailable": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "dataSource",
+          "isSample",
+          "currency",
+          "moneyEncoding",
+          "persistent",
+          "flag",
+          "referenceDetailsAvailable",
+          "thresholdDescription",
+          "merchant",
+          "riskProfile",
+          "timeline",
+          "relatedTransactionsAvailable",
+          "note"
+        ]
+      },
+      "ReportCatalogItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "available": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "description",
+          "available"
+        ]
+      },
+      "SampleReportCatalogDto": {
+        "type": "object",
+        "properties": {
+          "dataSource": {
+            "type": "string",
+            "enum": [
+              "FIGMA_SAMPLE"
+            ]
+          },
+          "isSample": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "USD"
+            ]
+          },
+          "moneyEncoding": {
+            "type": "string",
+            "example": "integer USD cents"
+          },
+          "persistent": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "reports": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportCatalogItemDto"
+            }
+          }
+        },
+        "required": [
+          "dataSource",
+          "isSample",
+          "currency",
+          "moneyEncoding",
+          "persistent",
+          "reports"
+        ]
+      },
+      "SampleKpiDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "tag": {
+            "type": "string"
+          },
+          "direction": {
+            "type": "string"
+          },
+          "tone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "value",
+          "description"
+        ]
+      },
+      "SampleHourlyDto": {
+        "type": "object",
+        "properties": {
+          "hour": {
+            "type": "number"
+          },
+          "relativeHeightPercent": {
+            "type": "number"
+          },
+          "count": {
+            "type": "number",
+            "nullable": true
+          },
+          "isIllustrative": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "hour",
+          "relativeHeightPercent",
+          "count",
+          "isIllustrative"
+        ]
+      },
+      "SampleSettlementMetricDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "displayValue": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "displayValue"
+        ]
+      },
+      "SampleFlagMetricDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "count": {
+            "type": "number"
+          },
+          "change": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "type",
+          "count",
+          "change"
+        ]
+      },
+      "SampleDailyReportDto": {
+        "type": "object",
+        "properties": {
+          "dataSource": {
+            "type": "string",
+            "enum": [
+              "FIGMA_SAMPLE"
+            ]
+          },
+          "isSample": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "USD"
+            ]
+          },
+          "moneyEncoding": {
+            "type": "string",
+            "example": "integer USD cents"
+          },
+          "persistent": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "selectedDate": {
+            "type": "string"
+          },
+          "referenceDate": {
+            "type": "string"
+          },
+          "recalculated": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "kpis": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SampleKpiDto"
+            }
+          },
+          "hourly": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SampleHourlyDto"
+            }
+          },
+          "settlementSummary": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SampleSettlementMetricDto"
+            }
+          },
+          "flagSummary": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SampleFlagMetricDto"
+            }
+          }
+        },
+        "required": [
+          "dataSource",
+          "isSample",
+          "currency",
+          "moneyEncoding",
+          "persistent",
+          "selectedDate",
+          "referenceDate",
+          "recalculated",
+          "kpis",
+          "hourly",
+          "settlementSummary",
+          "flagSummary"
+        ]
+      },
+      "SampleReportExportDto": {
+        "type": "object",
+        "properties": {
+          "dataSource": {
+            "type": "string",
+            "enum": [
+              "FIGMA_SAMPLE"
+            ]
+          },
+          "isSample": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "USD"
+            ]
+          },
+          "moneyEncoding": {
+            "type": "string",
+            "example": "integer USD cents"
+          },
+          "persistent": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "CSV_READY",
+              "CLIENT_PRINT_REQUIRED"
+            ]
+          },
+          "emailSent": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "artifact": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SampleArtifactDto"
+              }
+            ]
+          },
+          "printModel": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SampleDailyReportDto"
+              }
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "dataSource",
+          "isSample",
+          "currency",
+          "moneyEncoding",
+          "persistent",
+          "status",
+          "emailSent",
+          "artifact",
+          "printModel",
+          "message"
+        ]
+      },
+      "DailyReportExportDto": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "example": "2027-07-15"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "csv",
+              "pdf"
+            ],
+            "description": "PDF returns a client-print render model, not a binary PDF."
+          },
+          "email": {
+            "type": "string",
+            "description": "Validated for the design preview only. Never queued, logged, stored or returned.",
+            "maxLength": 254
+          }
+        },
+        "required": [
+          "date",
+          "format"
+        ]
+      },
+      "SampleActionResponseDto": {
+        "type": "object",
+        "properties": {
+          "dataSource": {
+            "type": "string",
+            "enum": [
+              "FIGMA_SAMPLE"
+            ]
+          },
+          "isSample": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "USD"
+            ]
+          },
+          "moneyEncoding": {
+            "type": "string",
+            "example": "integer USD cents"
+          },
+          "persistent": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "VALIDATED_PREVIEW"
+            ]
+          },
+          "applied": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "action": {
+            "type": "string"
+          },
+          "affectedIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "proposedStatus": {
+            "type": "string",
+            "nullable": true
+          },
+          "proposedFlaggedIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "dataSource",
+          "isSample",
+          "currency",
+          "moneyEncoding",
+          "persistent",
+          "status",
+          "applied",
+          "action",
+          "affectedIds",
+          "proposedStatus",
+          "proposedFlaggedIds",
+          "message"
+        ]
+      },
+      "SampleRecordActionDto": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "flag",
+              "remove",
+              "retry",
+              "cancel-retry"
+            ]
+          }
+        },
+        "required": [
+          "action"
+        ]
+      },
+      "DismissSampleFlagDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "SampleThresholdDto": {
+        "type": "object",
+        "properties": {
+          "minutes": {
+            "type": "number",
+            "enum": [
+              0,
+              5,
+              10,
+              15,
+              30,
+              45,
+              60
+            ],
+            "description": "Zero disables automatic sample flags."
+          },
+          "applyToAll": {
+            "type": "boolean"
+          },
+          "recordIds": {
+            "maxItems": 1196,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "minutes",
+          "applyToAll"
+        ]
+      },
+      "SampleRefundDto": {
+        "type": "object",
+        "properties": {
+          "settlementId": {
+            "type": "string",
+            "example": "STL-88453"
+          },
+          "transactionId": {
+            "type": "string",
+            "example": "TXN-89483"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "Item not received",
+              "Wrong item shipped",
+              "Item not as described",
+              "Defective product",
+              "Expired product",
+              "Damaged in transit",
+              "Service not provided",
+              "Duplicate charge",
+              "Late delivery",
+              "Changed mind"
+            ]
+          },
+          "initiatedBy": {
+            "type": "string",
+            "enum": [
+              "Client",
+              "Merchant"
+            ]
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "settlementId",
+          "transactionId",
+          "reason",
+          "initiatedBy"
         ]
       },
       "MachineErrorDto": {

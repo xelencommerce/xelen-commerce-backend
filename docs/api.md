@@ -94,3 +94,7 @@ All paths below follow `/api/v1`; responses retain the normal success/error enve
 ## Independent administrator setup
 
 See [the administrator handover runbook](admin-handover.md) for the account-bound setup endpoints, additive enum migration, read-only operator commands, deployment compatibility and explicit cutover approvals. Public registration cannot create administrators. Initial Super Admin enrollment requires an authorized ADMIN_SETUP challenge; a password-only login cannot mint one.
+
+## Payments frontend sample APIs
+
+The opt-in, nonproduction Super Admin Payments contracts are documented in [payments-api.md](payments-api.md). They cover the existing Ledger, Settlements, Pending, Refunds, Chargebacks, Failed, Risk Monitoring and Daily Reporting screens. Frontend integration is not included. All sample reads require the existing fresh Super Admin/TOTP checks; actions validate stateless previews only. No financial data is seeded into Neon.
