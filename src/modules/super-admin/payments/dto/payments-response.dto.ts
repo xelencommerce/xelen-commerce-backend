@@ -230,3 +230,83 @@ export class SampleReportExportDto extends SampleResponseDto {
   printModel!: SampleDailyReportDto | null;
   @ApiProperty() message!: string;
 }
+
+export class ReportRangeDto {
+  @ApiProperty({ format: 'date' }) start!: string;
+  @ApiProperty({ format: 'date' }) end!: string;
+}
+export class ReportColumnDto {
+  @ApiProperty() key!: string;
+  @ApiProperty() label!: string;
+  @ApiPropertyOptional() width?: number;
+  @ApiPropertyOptional({ enum: ['money', 'badge', 'growth'] }) format?: string;
+  @ApiPropertyOptional() mono?: boolean;
+}
+export class ReportTableDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() title!: string;
+  @ApiProperty({ type: [ReportColumnDto] }) columns!: ReportColumnDto[];
+  @ApiProperty({
+    type: 'array',
+    items: { type: 'object', additionalProperties: true },
+    description:
+      'Typed display rows; integer *Cents fields, explicit selected columns only. Additional rows are labelled samples.',
+  })
+  items!: Record<string, unknown>[];
+  @ApiProperty({
+    type: 'object',
+    properties: {
+      page: { type: 'integer' },
+      pageSize: { type: 'integer' },
+      total: { type: 'integer' },
+      totalPages: { type: 'integer' },
+    },
+  })
+  pagination!: Record<string, number>;
+}
+export class SampleExtendedReportDto extends SampleResponseDto {
+  @ApiProperty({ enum: ['weekly', 'monthly', 'settlement', 'profitability'] }) kind!: string;
+  @ApiProperty({ type: ReportRangeDto }) selectedRange!: ReportRangeDto;
+  @ApiProperty({ type: ReportRangeDto }) referenceRange!: ReportRangeDto;
+  @ApiProperty({ enum: [false] }) recalculated!: boolean;
+  @ApiProperty({ type: String, nullable: true }) merchant!: string | null;
+  @ApiProperty({ type: [String] }) sections!: string[];
+  @ApiProperty({ type: [SampleKpiDto] }) kpis!: SampleKpiDto[];
+  @ApiProperty({ type: [ReportTableDto] }) tables!: ReportTableDto[];
+  @ApiProperty({
+    type: 'object',
+    additionalProperties: true,
+    nullable: true,
+    description:
+      'Weekly flags plus refund/chargeback rates. Missing hidden flag copy is intentionally empty.',
+  })
+  weeklySummary!: Record<string, unknown> | null;
+  @ApiProperty({
+    type: 'object',
+    additionalProperties: true,
+    nullable: true,
+    description:
+      'Monthly legend, mini metrics and illustrative chart geometry; independent source values are not reconciled.',
+  })
+  financialSummary!: Record<string, unknown> | null;
+  @ApiProperty({
+    type: 'array',
+    items: { type: 'object', additionalProperties: true },
+    nullable: true,
+  })
+  riskOverview!: Record<string, unknown>[] | null;
+  @ApiProperty({
+    type: 'array',
+    items: { type: 'object', additionalProperties: true },
+    nullable: true,
+  })
+  settlementTotals!: Record<string, unknown>[] | null;
+}
+export class SampleExtendedExportDto extends SampleResponseDto {
+  @ApiProperty({ enum: ['CSV_READY', 'CLIENT_PRINT_REQUIRED'] }) status!: string;
+  @ApiProperty({ enum: [false] }) emailSent!: boolean;
+  @ApiProperty({ type: SampleArtifactDto, nullable: true }) artifact!: SampleArtifactDto | null;
+  @ApiProperty({ type: SampleExtendedReportDto, nullable: true })
+  printModel!: SampleExtendedReportDto | null;
+  @ApiProperty() message!: string;
+}

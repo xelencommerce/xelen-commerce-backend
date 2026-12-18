@@ -149,3 +149,39 @@ export class DailyReportQueryDto {
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
   date = '2027-07-15';
 }
+
+export class ExtendedReportQueryDto {
+  @ApiPropertyOptional({
+    format: 'date',
+    description: 'UTC selection; fixed Figma figures do not recalculate.',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  start?: string;
+  @ApiPropertyOptional({ format: 'date' })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  end?: string;
+  @ApiPropertyOptional({
+    maxLength: 200,
+    description: 'Exact sample merchant, settlement/profitability only.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  merchant?: string;
+  @ApiPropertyOptional({ type: Number, minimum: 1, maximum: 100000, default: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100000)
+  page = 1;
+  @ApiPropertyOptional({ type: Number, enum: [5, 10, 25, 50, 100], default: 10 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsIn([5, 10, 25, 50, 100])
+  pageSize = 10;
+}

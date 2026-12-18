@@ -6,15 +6,22 @@ import { ApiSuccess } from '../../../common/decorators/api-success.js';
 import { paymentSections } from './payments.types.js';
 import type { AuthenticatedUser } from '../../../types/auth.js';
 import { PaymentsService } from './payments.service.js';
-import { DailyReportQueryDto, PaymentsQueryDto } from './dto/payments-query.dto.js';
+import {
+  DailyReportQueryDto,
+  ExtendedReportQueryDto,
+  PaymentsQueryDto,
+} from './dto/payments-query.dto.js';
 import {
   DailyReportExportDto,
+  ExtendedReportExportDto,
   DismissSampleFlagDto,
   SampleRecordActionDto,
   SampleRefundDto,
   SampleThresholdDto,
 } from './dto/payments-action.dto.js';
 import {
+  SampleExtendedReportDto,
+  SampleExtendedExportDto,
   SampleActionResponseDto,
   SampleArtifactDto,
   SampleCatalogDto,
@@ -164,7 +171,7 @@ export class PaymentsController {
   @Header('Cache-Control', 'no-store')
   @ApiSuccess(SampleReportCatalogDto)
   @ApiOperation({
-    summary: 'All five reference report choices. Only Daily has an approved detail contract.',
+    summary: 'All five approved reference report choices, with fixed nonproduction sample figures.',
   })
   reports(@CurrentUser() user: AuthenticatedUser, @Req() req: Request) {
     return this.payments.reports(user, String(req.id ?? ''));
@@ -274,5 +281,38 @@ export class PaymentsController {
     @Body() value: SampleRefundDto,
   ) {
     return this.payments.previewRefund(user, String(req.id ?? ''), value);
+  }
+  @Get('reports/:kind')
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'kind', enum: ['weekly', 'monthly', 'settlement', 'profitability'] })
+  @ApiSuccess(SampleExtendedReportDto)
+  @ApiOperation({
+    summary:
+      'Fixed reference report with validated UTC selection and paginated sample tables. No financial calculations.',
+  })
+  extendedReport(
+    @CurrentUser() user: AuthenticatedUser,
+    @Req() req: Request,
+    @Param('kind') kind: string,
+    @Query() query: ExtendedReportQueryDto,
+  ) {
+    return this.payments.extendedReport(user, String(req.id ?? ''), kind, query);
+  }
+  @Post('reports/:kind/export')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @ApiParam({ name: 'kind', enum: ['weekly', 'monthly', 'settlement', 'profitability'] })
+  @ApiSuccess(SampleExtendedExportDto)
+  @ApiOperation({
+    summary:
+      'Selected sample sections and merchants as CSV or print model. No email delivery, report job or financial writes.',
+  })
+  extendedExport(
+    @CurrentUser() user: AuthenticatedUser,
+    @Req() req: Request,
+    @Param('kind') kind: string,
+    @Body() value: ExtendedReportExportDto,
+  ) {
+    return this.payments.extendedExport(user, String(req.id ?? ''), kind, value);
   }
 }

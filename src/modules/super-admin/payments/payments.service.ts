@@ -1,3 +1,11 @@
+import {
+  extendedKind,
+  reportSelection,
+  extendedReportModel,
+  extendedReportCsv,
+} from './extended-payment-reports.js';
+import type { ExtendedReportQueryDto } from './dto/payments-query.dto.js';
+import type { ExtendedReportExportDto } from './dto/payments-action.dto.js';
 import { Inject, Injectable } from '@nestjs/common';
 import { Configuration } from '../../../config/environment.js';
 import { DatabaseService } from '../../../infrastructure/database/database.service.js';
@@ -203,7 +211,7 @@ export class PaymentsService {
   reports(user: AuthenticatedUser, requestId: string) {
     return this.sample(user, requestId, 'REPORT_CATALOG', () => ({
       ...sampleMetadata,
-      reports: paymentReports.map((report) => ({ ...report, available: report.id === 'daily' })),
+      reports: paymentReports.map((report) => ({ ...report, available: true })),
     }));
   }
   private daily(date: string) {
@@ -267,6 +275,43 @@ export class PaymentsService {
         printModel: value.format === 'pdf' ? report : null,
         message:
           'Local sample export only. No email is queued or sent. PDF requires client-side print/Save as PDF using the render model.',
+      };
+    });
+  }
+  extendedReport(
+    user: AuthenticatedUser,
+    requestId: string,
+    kind: string,
+    query: ExtendedReportQueryDto,
+  ) {
+    return this.sample(user, requestId, 'EXTENDED_REPORT', () =>
+      extendedReportModel(reportSelection(extendedKind(kind), query), query.page, query.pageSize),
+    );
+  }
+  extendedExport(
+    user: AuthenticatedUser,
+    requestId: string,
+    kind: string,
+    value: ExtendedReportExportDto,
+  ) {
+    return this.sample(user, requestId, 'EXTENDED_REPORT_EXPORT', () => {
+      const selection = reportSelection(extendedKind(kind), value, value.sections);
+      return {
+        ...sampleMetadata,
+        status: value.format === 'csv' ? 'CSV_READY' : 'CLIENT_PRINT_REQUIRED',
+        emailSent: false,
+        artifact:
+          value.format === 'csv'
+            ? {
+                ...sampleMetadata,
+                fileName: `zellen-sample-${kind}-report-${selection.range.start}.csv`,
+                contentType: 'text/csv;charset=utf-8',
+                content: extendedReportCsv(selection),
+              }
+            : null,
+        printModel: value.format === 'pdf' ? extendedReportModel(selection, 1, 100, true) : null,
+        message:
+          'Sample export only. No email or financial operation is queued. PDF requires client-side print/Save as PDF.',
       };
     });
   }

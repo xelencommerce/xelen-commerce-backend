@@ -97,4 +97,4 @@ See [the administrator handover runbook](admin-handover.md) for the account-boun
 
 ## Payments frontend sample APIs
 
-The opt-in, nonproduction Super Admin Payments contracts are documented in [payments-api.md](payments-api.md). They cover the existing Ledger, Settlements, Pending, Refunds, Chargebacks, Failed, Risk Monitoring and Daily Reporting screens. Frontend integration is not included. All sample reads require the existing fresh Super Admin/TOTP checks; actions validate stateless previews only. No financial data is seeded into Neon.
+The opt-in, nonproduction Super Admin Payments contracts are documented in [payments-api.md](payments-api.md). They cover the existing Ledger, Settlements, Pending, Refunds, Chargebacks, Failed, Risk Monitoring and all five Reporting screens (Daily, Weekly, Monthly, Settlement and Merchant Profitability). Frontend integration is not included. All sample reads require the existing fresh Super Admin/TOTP checks; actions validate stateless previews only. No financial data is seeded into Neon.

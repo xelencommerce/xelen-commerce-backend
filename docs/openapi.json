@@ -8873,7 +8873,7 @@
             "bearer": []
           }
         ],
-        "summary": "All five reference report choices. Only Daily has an approved detail contract.",
+        "summary": "All five approved reference report choices, with fixed nonproduction sample figures.",
         "tags": [
           "Super Admin payments — nonproduction samples"
         ]
@@ -9998,6 +9998,390 @@
           }
         ],
         "summary": "Validate supplied settlement/item/reason references without issuing a refund.",
+        "tags": [
+          "Super Admin payments — nonproduction samples"
+        ]
+      }
+    },
+    "/api/v1/super-admin/payments/reports/{kind}": {
+      "get": {
+        "operationId": "PaymentsController_extendedReport",
+        "parameters": [
+          {
+            "name": "kind",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": [
+                "weekly",
+                "monthly",
+                "settlement",
+                "profitability"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "start",
+            "required": false,
+            "in": "query",
+            "description": "UTC selection; fixed Figma figures do not recalculate.",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "end",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "merchant",
+            "required": false,
+            "in": "query",
+            "description": "Exact sample merchant, settlement/profitability only.",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100000,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 10,
+              "type": "number",
+              "enum": [
+                5,
+                10,
+                25,
+                50,
+                100
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SampleExtendedReportDto"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "required": [
+                        "requestId"
+                      ],
+                      "properties": {
+                        "requestId": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Fixed reference report with validated UTC selection and paginated sample tables. No financial calculations.",
+        "tags": [
+          "Super Admin payments — nonproduction samples"
+        ]
+      }
+    },
+    "/api/v1/super-admin/payments/reports/{kind}/export": {
+      "post": {
+        "operationId": "PaymentsController_extendedExport",
+        "parameters": [
+          {
+            "name": "kind",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": [
+                "weekly",
+                "monthly",
+                "settlement",
+                "profitability"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExtendedReportExportDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SampleExtendedExportDto"
+                    },
+                    "meta": {
+                      "type": "object",
+                      "required": [
+                        "requestId"
+                      ],
+                      "properties": {
+                        "requestId": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Sanitized machine-readable API error. See docs/api.md for error codes and authorization requirements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Selected sample sections and merchants as CSV or print model. No email delivery, report job or financial writes.",
         "tags": [
           "Super Admin payments — nonproduction samples"
         ]
@@ -12829,6 +13213,362 @@
           "transactionId",
           "reason",
           "initiatedBy"
+        ]
+      },
+      "ReportRangeDto": {
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date"
+          },
+          "end": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ]
+      },
+      "ReportColumnDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "width": {
+            "type": "number"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "money",
+              "badge",
+              "growth"
+            ]
+          },
+          "mono": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "label"
+        ]
+      },
+      "ReportTableDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportColumnDto"
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "description": "Typed display rows; integer *Cents fields, explicit selected columns only. Additional rows are labelled samples."
+          },
+          "pagination": {
+            "type": "object",
+            "properties": {
+              "page": {
+                "type": "integer"
+              },
+              "pageSize": {
+                "type": "integer"
+              },
+              "total": {
+                "type": "integer"
+              },
+              "totalPages": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "columns",
+          "items",
+          "pagination"
+        ]
+      },
+      "SampleExtendedReportDto": {
+        "type": "object",
+        "properties": {
+          "dataSource": {
+            "type": "string",
+            "enum": [
+              "FIGMA_SAMPLE"
+            ]
+          },
+          "isSample": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "USD"
+            ]
+          },
+          "moneyEncoding": {
+            "type": "string",
+            "example": "integer USD cents"
+          },
+          "persistent": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "weekly",
+              "monthly",
+              "settlement",
+              "profitability"
+            ]
+          },
+          "selectedRange": {
+            "$ref": "#/components/schemas/ReportRangeDto"
+          },
+          "referenceRange": {
+            "$ref": "#/components/schemas/ReportRangeDto"
+          },
+          "recalculated": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "merchant": {
+            "type": "string",
+            "nullable": true
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "kpis": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SampleKpiDto"
+            }
+          },
+          "tables": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportTableDto"
+            }
+          },
+          "weeklySummary": {
+            "type": "object",
+            "additionalProperties": true,
+            "nullable": true,
+            "description": "Weekly flags plus refund/chargeback rates. Missing hidden flag copy is intentionally empty."
+          },
+          "financialSummary": {
+            "type": "object",
+            "additionalProperties": true,
+            "nullable": true,
+            "description": "Monthly legend, mini metrics and illustrative chart geometry; independent source values are not reconciled."
+          },
+          "riskOverview": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "nullable": true
+          },
+          "settlementTotals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "nullable": true
+          }
+        },
+        "required": [
+          "dataSource",
+          "isSample",
+          "currency",
+          "moneyEncoding",
+          "persistent",
+          "kind",
+          "selectedRange",
+          "referenceRange",
+          "recalculated",
+          "merchant",
+          "sections",
+          "kpis",
+          "tables",
+          "weeklySummary",
+          "financialSummary",
+          "riskOverview",
+          "settlementTotals"
+        ]
+      },
+      "SampleExtendedExportDto": {
+        "type": "object",
+        "properties": {
+          "dataSource": {
+            "type": "string",
+            "enum": [
+              "FIGMA_SAMPLE"
+            ]
+          },
+          "isSample": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "USD"
+            ]
+          },
+          "moneyEncoding": {
+            "type": "string",
+            "example": "integer USD cents"
+          },
+          "persistent": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "CSV_READY",
+              "CLIENT_PRINT_REQUIRED"
+            ]
+          },
+          "emailSent": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "artifact": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SampleArtifactDto"
+              }
+            ]
+          },
+          "printModel": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SampleExtendedReportDto"
+              }
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "dataSource",
+          "isSample",
+          "currency",
+          "moneyEncoding",
+          "persistent",
+          "status",
+          "emailSent",
+          "artifact",
+          "printModel",
+          "message"
+        ]
+      },
+      "ExtendedReportExportDto": {
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date",
+            "description": "UTC selection; fixed Figma figures do not recalculate."
+          },
+          "end": {
+            "type": "string",
+            "format": "date"
+          },
+          "merchant": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "Exact sample merchant, settlement/profitability only."
+          },
+          "page": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 100000,
+            "default": 1
+          },
+          "pageSize": {
+            "type": "number",
+            "enum": [
+              5,
+              10,
+              25,
+              50,
+              100
+            ],
+            "default": 10
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "csv",
+              "pdf"
+            ],
+            "description": "PDF returns a client print model, never a generated binary."
+          },
+          "sections": {
+            "description": "Monthly: financial, profitability, settlements, risk. Profitability: gross, fees, net. Omit for Figma defaults; empty sections are rejected when sections exist.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "description": "Preview only. Never sent, stored, logged or returned."
+          }
+        },
+        "required": [
+          "format"
         ]
       },
       "MachineErrorDto": {

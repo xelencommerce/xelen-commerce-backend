@@ -260,4 +260,54 @@ describe('Payments sample contracts', () => {
     expect(sampleCsv([['=SUM(A1)', '"quoted"']])).toContain("'=SUM(A1)");
     expect(recordsCsv(source.snapshot().sections.refunds.slice(0, 1))).toContain('TXN-89456');
   });
+  test('prepares all four report contracts, validated selections, distinct tables and section-aware exports', async () => {
+    const { service } = setup();
+    expect((await service.reports(identity, 'request')).reports.every((row) => row.available)).toBe(
+      true,
+    );
+    for (const kind of ['weekly', 'monthly', 'settlement', 'profitability']) {
+      const report = await service.extendedReport(identity, 'request', kind, {
+        page: 2,
+        pageSize: 5,
+      });
+      expect(report.recalculated).toBe(false);
+      expect(report.tables[0]?.pagination).toMatchObject({ page: 2, total: 156 });
+    }
+    const value = {
+      format: 'pdf' as const,
+      page: 1,
+      pageSize: 10,
+      merchant: 'Apex Retail Solutions',
+      sections: ['gross', 'fees'],
+    };
+    const pdf = await service.extendedExport(identity, 'request', 'profitability', value);
+    expect(pdf.emailSent).toBe(false);
+    expect(pdf.printModel?.tables[0]?.items).toHaveLength(1);
+    expect(pdf.printModel?.tables[0]?.items[0]).not.toHaveProperty('netCents');
+    expect(pdf.printModel?.kpis.some((row) => row.title === 'Net payable')).toBe(false);
+    const csv = await service.extendedExport(identity, 'request', 'monthly', {
+      format: 'csv',
+      page: 1,
+      pageSize: 10,
+      sections: ['risk'],
+    });
+    expect(csv.artifact?.content).toContain('Risk overview');
+    expect(csv.artifact?.content).not.toContain('Financial summary');
+    await expect(
+      service.extendedReport(identity, 'request', 'monthly', {
+        page: 1,
+        pageSize: 10,
+        start: '2027-07-02',
+      }),
+    ).rejects.toMatchObject({ code: 'INVALID_REPORT_SELECTION' });
+    await expect(
+      service.extendedExport(identity, 'request', 'profitability', { ...value, sections: [] }),
+    ).rejects.toMatchObject({ code: 'INVALID_REPORT_SELECTION' });
+    await expect(
+      service.extendedExport(identity, 'request', 'weekly', { ...value, sections: [] }),
+    ).rejects.toMatchObject({ code: 'INVALID_REPORT_SELECTION' });
+    await expect(
+      service.extendedReport(identity, 'request', 'unknown', { page: 1, pageSize: 10 }),
+    ).rejects.toMatchObject({ code: 'REPORT_NOT_FOUND' });
+  });
 });

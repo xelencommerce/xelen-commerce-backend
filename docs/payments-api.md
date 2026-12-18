@@ -6,7 +6,7 @@ These APIs match the existing Super Admin Payments frontend designs. Frontend in
 
 The source is disabled by default: `PAYMENTS_DATA_SOURCE=unavailable`. Requests return HTTP 503 `PAYMENTS_SOURCE_UNAVAILABLE` until the operator explicitly selects `figma-sample` in a development, test or staging backend environment. Production application or database environments reject sample mode at startup; the service enforces that restriction again per request. No environment file is automatically edited.
 
-The sample provider contains the same visible values and generated sample rows as `frontend/src/features/admin/data/{payments,payment-operations,failed-payments,payment-risk,payment-reports,refund-reasons}.ts`. The backend owns its snapshot; it never imports frontend code at runtime. No fixtures are inserted into PostgreSQL or Neon. Replacing the `PAYMENTS_DATA_SOURCE` provider is the boundary for later authoritative integration; production ledger and provider contracts still require approval.
+The sample provider contains the same visible values and generated sample rows as `frontend/src/features/admin/data/{payments,payment-operations,failed-payments,payment-risk,payment-reports,extended-payment-reports,report-table-config,refund-reasons}.ts`. The backend owns its snapshot; it never imports frontend code at runtime. No fixtures are inserted into PostgreSQL or Neon. Replacing the `PAYMENTS_DATA_SOURCE` provider is the boundary for later authoritative integration; production ledger and provider contracts still require approval.
 
 Every endpoint requires a valid Bearer access token, a fresh active `SUPER_ADMIN` platform role with `platform.dashboard.read`, and a TOTP-authenticated session. Merchant, SMS and recovery-only principals cannot access these APIs. Existing `DatabaseService.platform()` rechecks the session/role inside its protected transaction and records `PLATFORM_PAYMENTS_SAMPLE_*` audit events. Existing request throttling, Origin checks, cookie-bound CSRF, JSON body limits and error handling apply. Responses are `Cache-Control: no-store`.
 
@@ -48,7 +48,7 @@ Payment `amount`, `fees`, `net`, `minimum` and `maximum` use integer cents. For 
 | GET    | `/risk-flags`                            | Risk Monitoring table and `{active:47, critical:4, review:12}` summary             |
 | GET    | `/risk-flags/:id`                        | Flag detail; `FLG-9021` has the supplied profile/timeline                          |
 | GET    | `/risk-flags/:id/transactions`           | Related transaction table for `FLG-9021`                                           |
-| GET    | `/reports`                               | Five report cards; only Daily is available                                         |
+| GET    | `/reports`                               | All five approved report choices                                                   |
 | GET    | `/reports/daily?date=2027-07-15`         | Fixed Daily Report KPIs, chart and summaries                                       |
 | POST   | `/reports/daily/export`                  | CSV content or client-print model, without email delivery                          |
 | POST   | `/sample-actions/records/:section/:id`   | Validate flag/remove/retry/cancel-retry preview                                    |
@@ -128,7 +128,7 @@ The reference date is `2027-07-15`. Selecting another valid date changes `select
 - CSV returns `status:CSV_READY` and `artifact: {fileName, contentType, content}` in the JSON envelope. All rows carry sample attribution; report CSV includes selected and reference dates. Spreadsheet formula prefixes are escaped. It is not an original financial document.
 - PDF returns `status:CLIENT_PRINT_REQUIRED`, `artifact:null` and `printModel` containing the same Daily Report contract. A future client renders and prints it; the backend does not claim a generated binary PDF.
 - Record PDF buttons similarly consume the record detail model and existing frontend print components. No undocumented receipt file is fabricated.
-- Weekly, Monthly, Settlement and Merchant Profitability detail/report generation remain unavailable until their designs and business contracts are approved.
+- All five report detail designs now have sample contracts. Authoritative production calculations and external providers remain unimplemented.
 
 ## Local usage and future integration
 
@@ -137,3 +137,18 @@ Set `PAYMENTS_DATA_SOURCE=figma-sample` privately in the intended ignored local/
 Use the normal login, MFA and access token to call these APIs. Swagger at `/api/docs` is available only where the existing environment policy allows it; `npm run openapi` refreshes the versioned machine-readable contract. Do not place a Bearer token in command history or source code. Cookie-bearing browser POSTs still require the existing allowlisted Origin and signed CSRF header.
 
 Frontend source, Axios hooks, Vercel proxy allowlists and live configuration are unchanged. Future integration should add Admin-owned services and TanStack Query hooks, map cent filters and response envelopes, preserve cancellation/session cache cleanup, and expose sample metadata clearly. Real finance will additionally need provider contracts, an audited ledger, reconciliation, tenant relationships, approved write permissions, step-up authentication, idempotency and webhook validation. None is represented as complete by this sample API foundation.
+
+## Weekly, Monthly, Settlement and Merchant Profitability reports
+
+Added from Figma nodes `1292:16093`, `1292:16989`, `1293:16596`, `1293:17387` and their four export dialogs (`1294:17433`, `1294:17756`, `1294:18085`, `1294:18420`). These supplement Daily; they do not change its existing endpoints.
+
+- `GET /api/v1/super-admin/payments/reports/:kind` — `kind` is `weekly`, `monthly`, `settlement` or `profitability`.
+- `POST /api/v1/super-admin/payments/reports/:kind/export` — same selection, plus `format`, optional `sections` and optional preview-only `email`.
+
+Read/query fields: optional `start`, `end` (real UTC calendar dates, ordered), `merchant` (exact known sample merchant for Settlement/Profitability only), `page` (1–100000, default 1) and `pageSize` (5, 10, 25, 50, 100; default 10). Monthly requires a complete calendar month, including leap-year boundaries. Missing dates use each reference period: Weekly 08–15 July 2027, Monthly 01–31 July 2027, Settlement/Profitability 01–15 July 2027. All selection is illustrative; `recalculated:false` and `referenceRange` remain explicit.
+
+The model includes `kind`, `selectedRange`, `referenceRange`, `merchant`, `sections`, selected `kpis`, `tables` with typed column descriptors and display rows, and nullable `weeklySummary`, `financialSummary`, `riskOverview` and `settlementTotals`. Each table has independent `pagination:{page,pageSize,total,totalPages}`; supplied reference rows are followed by labelled samples up to 156. Weekly returns both revenue and top-performing tables. Out-of-range pages clamp safely. Financial cents remain integer USD cents. Reference KPI strings and percentages are presentation fixtures, not reconciled accounting totals.
+
+Exports accept `format:csv|pdf`. Monthly sections: `financial`, `profitability`, `settlements`, `risk` (default first three). Profitability sections: `gross`, `fees`, `net` (default gross and fees). At least one valid section is required when a report offers choices; Weekly/Settlement reject optional sections. Sections omit their corresponding table columns, summary blocks and KPI metrics, including from print models. Merchant selection filters all exported table rows. CSV and PDF print models include all matching rows regardless of screen pagination. `email` is validated if supplied and is never persisted, logged, returned or sent. CSV returns content; PDF returns `CLIENT_PRINT_REQUIRED`, not a server-rendered PDF. `emailSent:false` always.
+
+Unknown report kinds return `REPORT_NOT_FOUND` (404). Invalid dates, sections or merchants return `INVALID_REPORT_SELECTION` (400); DTO failures use the existing validation envelope. Role, TOTP, fresh-session, CSRF, audit, no-store and sample-mode restrictions are identical to existing Payments routes. No financial tables, migration, seed, provider integration, delivery job, frontend service or proxy allowlist changes are included.

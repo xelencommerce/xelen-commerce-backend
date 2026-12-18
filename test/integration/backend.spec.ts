@@ -999,7 +999,7 @@ describe('PostgreSQL-backed security and API integration', () => {
     const reports = await get('/super-admin/payments/reports', superAdmin).expect(200);
     expect(
       reports.body.data.reports.filter((row: { available: boolean }) => row.available),
-    ).toHaveLength(1);
+    ).toHaveLength(5);
     const report = await get(
       '/super-admin/payments/reports/daily?date=2027-07-16',
       superAdmin,
@@ -1026,6 +1026,26 @@ describe('PostgreSQL-backed security and API integration', () => {
       .auth(superAdmin.access, { type: 'bearer' })
       .send({ date: '2027-07-15', format: 'csv', email: 'bad-address' })
       .expect(400);
+    for (const kind of ['weekly', 'monthly', 'settlement', 'profitability']) {
+      const response = await get('/super-admin/payments/reports/' + kind, superAdmin).expect(200);
+      expect(response.body.data).toMatchObject({ kind, recalculated: false, isSample: true });
+      const csv = await post('/super-admin/payments/reports/' + kind + '/export')
+        .auth(superAdmin.access, { type: 'bearer' })
+        .send({ format: 'csv', email: 'not-sent@example.test' })
+        .expect(200);
+      expect(csv.body.data.emailSent).toBe(false);
+      expect(csv.body.data.artifact.content).toContain('Figma sample');
+      expect(JSON.stringify(csv.body)).not.toContain('not-sent@example.test');
+      await get('/super-admin/payments/reports/' + kind, merchantA).expect(403);
+    }
+    await get('/super-admin/payments/reports/settlement?start=2027-02-30', superAdmin).expect(400);
+    await get('/super-admin/payments/reports/weekly?pageSize=999', superAdmin).expect(400);
+    await get('/super-admin/payments/reports/monthly?start=2027-07-02', superAdmin).expect(400);
+    await post('/super-admin/payments/reports/profitability/export')
+      .auth(superAdmin.access, { type: 'bearer' })
+      .send({ format: 'pdf', sections: [] })
+      .expect(400);
+    expect(await db.emailOutbox.count()).toBe(emailsBefore);
     const document = await request(app.getHttpServer()).get('/api/docs-json').expect(200);
     expect(document.body.paths['/api/v1/super-admin/payments/records/{section}'].get).toBeDefined();
     expect(document.body.components.schemas.SampleDailyReportDto).toBeDefined();

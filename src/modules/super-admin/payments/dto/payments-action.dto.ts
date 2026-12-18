@@ -13,6 +13,7 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
+import { ExtendedReportQueryDto } from './payments-query.dto.js';
 import { refundReasons } from '../data/refund-reasons.js';
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 export class SampleRecordActionDto {
@@ -78,6 +79,36 @@ export class DailyReportExportDto {
   @ApiPropertyOptional({
     description: 'Validated for the design preview only. Never queued, logged, stored or returned.',
     maxLength: 254,
+  })
+  @IsOptional()
+  @IsEmail()
+  @MaxLength(254)
+  email?: string;
+}
+
+export class ExtendedReportExportDto extends ExtendedReportQueryDto {
+  @ApiProperty({
+    enum: ['csv', 'pdf'],
+    description: 'PDF returns a client print model, never a generated binary.',
+  })
+  @IsIn(['csv', 'pdf'])
+  format!: 'csv' | 'pdf';
+  @ApiPropertyOptional({
+    type: [String],
+    description:
+      'Monthly: financial, profitability, settlements, risk. Profitability: gross, fees, net. Omit for Figma defaults; empty sections are rejected when sections exist.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(4)
+  @ArrayUnique()
+  @IsIn(['financial', 'profitability', 'settlements', 'risk', 'gross', 'fees', 'net'], {
+    each: true,
+  })
+  sections?: string[];
+  @ApiPropertyOptional({
+    maxLength: 254,
+    description: 'Preview only. Never sent, stored, logged or returned.',
   })
   @IsOptional()
   @IsEmail()
