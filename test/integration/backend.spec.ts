@@ -212,6 +212,7 @@ describe('PostgreSQL-backed security and API integration', () => {
     }
     process.env.NODE_ENV = 'test';
     process.env.PAYMENTS_DATA_SOURCE = 'figma-sample';
+    process.env.COMMERCE_DATA_SOURCE = 'figma-sample';
     process.env.DATABASE_URL = runtime;
     process.env.REDIS_URL = '';
     // Delivery is driven explicitly below; do not start the real provider's background timer.
@@ -790,6 +791,281 @@ describe('PostgreSQL-backed security and API integration', () => {
     await get('/super-admin/dashboard/metrics', { ...superAdmin, ...issued(recovered) }).expect(
       403,
     );
+  });
+  test('Products & Store sample APIs enforce Super Admin/TOTP access and document strict contracts', async () => {
+    const base = '/super-admin/products-store';
+    await get(base + '/catalog').expect(401);
+    await get(base + '/catalog', merchantA).expect(403);
+    await get(base + '/catalog', { ...superAdmin, access: superAdminRecoveryAccess }).expect(403);
+    const catalog = await get(base + '/catalog', superAdmin).expect(200);
+    expect(catalog.headers['cache-control']).toBe('no-store');
+    expect(catalog.body.data).toMatchObject({
+      dataSource: 'FIGMA_SAMPLE',
+      isSample: true,
+      persistent: false,
+      providerDeliveryAvailable: false,
+    });
+    expect(catalog.body.data.sections).toHaveLength(5);
+    const overview = await get(base + '/stores/giant-supply/overview', superAdmin).expect(200);
+    expect(
+      Object.fromEntries(
+        overview.body.data.sections.map((s: { section: string; total: number }) => [
+          s.section,
+          s.total,
+        ]),
+      ),
+    ).toEqual({ catalogue: 1196, inventory: 1847, orders: 2847, returns: 342, customers: 1456 });
+    const docs = await request(app.getHttpServer()).get('/api/docs-json').expect(200);
+    const record = docs.body.paths[`${prefix}${base}/stores/{storeId}/records/{section}/{id}`].get;
+    expect(record.security).toContainEqual({ bearer: [] });
+    expect(record.responses['409'].content['application/json'].schema.$ref).toContain(
+      'ErrorResponseDto',
+    );
+    expect(record.parameters.map((p: { name: string }) => p.name)).toEqual(
+      expect.arrayContaining(['storeId', 'section', 'id', 'variant']),
+    );
+    expect(
+      record.responses['200'].content['application/json'].schema.properties.data.$ref,
+    ).toContain('StoreDetailDto');
+    expect(docs.body.components.schemas.StoreRecordDto.properties.amountCents.type).toBe('number');
+    expect(docs.body.components.schemas.CommercePreviewDto.properties.applied.enum).toEqual([
+      false,
+    ]);
+  });
+  test('Products & Store lists combine supported filters and reject unsafe or ambiguous query input', async () => {
+    const base = '/super-admin/products-store/stores/giant-supply';
+    for (const section of ['catalogue', 'inventory', 'orders', 'returns', 'customers']) {
+      const result = await get(`${base}/records/${section}`, superAdmin).expect(200);
+      expect(result.body.data.items).toHaveLength(10);
+    }
+    const customer = await get(
+      base +
+        '/records/customers?q=sarah.johnson&locations=Portland%2C%20OR&minAmountCents=184723&maxAmountCents=184723&minOrders=5&from=2027-07-25&to=2027-07-25',
+      superAdmin,
+    ).expect(200);
+    expect(customer.body.data.items.map((r: { id: string }) => r.id)).toEqual(['CUS-10482']);
+    const returns = await get(
+      base + '/records/returns?customers=Sarah%20Johnson&statuses=Requested&reasons=Defective',
+      superAdmin,
+    ).expect(200);
+    expect(returns.body.data.items.map((r: { id: string }) => r.id)).toEqual(['RTN-0341']);
+    expect(
+      (await get(base + '/records/customers?page=146', superAdmin).expect(200)).body.data.items,
+    ).toHaveLength(6);
+    const choices = await get(base + '/filter-options/returns', superAdmin).expect(200);
+    expect(choices.body.data.filters.map((f: { key: string }) => f.key)).toEqual([
+      'statuses',
+      'reasons',
+      'customers',
+    ]);
+    for (const fields of [
+      'page=-1',
+      'pageSize=1000',
+      'from=2027-02-30',
+      'minAmountCents=1.5',
+      'minAmountCents=20&maxAmountCents=10',
+      'sort=DROP_TABLE',
+      'role=SUPER_ADMIN',
+      'locations=Portland%2C%20OR',
+      'statuses=UNKNOWN',
+    ])
+      await get(base + '/records/catalogue?' + fields, superAdmin).expect(400);
+    await get(base + '/records/returns?minAmountCents=0', superAdmin).expect(400);
+    await get(
+      '/super-admin/products-store/stores/' + merchantA.tenantId + '/records/customers',
+      superAdmin,
+    ).expect(404);
+    await get(base + '/records/customers', merchantA).expect(403);
+    // Merchant B's session was revoked by the earlier session-security case.
+    await get(base + '/records/customers', merchantB).expect(401);
+  });
+  test('Store details, related data and exports never borrow reference identities or unavailable media', async () => {
+    const base = '/super-admin/products-store/stores/giant-supply';
+    const product = await get(base + '/records/catalogue/WBH-001', superAdmin).expect(200);
+    expect(product.body.data.product.gallery).toHaveLength(6);
+    expect(
+      product.body.data.product.gallery.every(
+        (a: { downloadAvailable: boolean }) => !a.downloadAvailable,
+      ),
+    ).toBe(true);
+    const white = await get(base + '/records/inventory/WBH-001?variant=White', superAdmin).expect(
+      200,
+    );
+    expect(white.body.data.inventory).toMatchObject({
+      quantitiesAvailable: false,
+      current: null,
+      available: null,
+    });
+    expect(white.body.data.record.stock).toBeUndefined();
+    const history = await get(
+      base + '/records/catalogue/WBH-001/history?pageSize=5',
+      superAdmin,
+    ).expect(200);
+    expect(history.body.data.pagination.total).toBe(5);
+    const purchases = await get(
+      base + '/customers/CUS-10482/purchases?sort=cents&direction=asc',
+      superAdmin,
+    ).expect(200);
+    expect(purchases.body.data).toMatchObject({
+      referenceOrderCount: 12,
+      pagination: { total: 5 },
+    });
+    expect(purchases.body.data.items[0].id).toBe('ORD-2615');
+    const unknown = await get(base + '/records/customers/CUS-10483', superAdmin).expect(200);
+    expect(unknown.body.data.customer).toBeUndefined();
+    expect(JSON.stringify(unknown.body.data)).not.toContain('Sarah');
+    expect(
+      (await get(base + '/customers/CUS-10483/conversation', superAdmin).expect(200)).body.data,
+    ).toMatchObject({ available: false, items: [], deliveryAvailable: false });
+    expect(
+      (await get(base + '/customers/CUS-10482/conversation?kind=notes', superAdmin).expect(200))
+        .body.data.items,
+    ).toHaveLength(2);
+    await get(
+      '/super-admin/products-store/stores/popshop/records/customers/CUS-10482',
+      superAdmin,
+    ).expect(404);
+    const other = await get(
+      '/super-admin/products-store/stores/popshop/records/customers',
+      superAdmin,
+    ).expect(200);
+    expect(other.body.data.items[0].title).toBe('Sample customer 1');
+    const csv = await get(base + '/orders/ORD-2838/export?format=csv', superAdmin).expect(200);
+    expect(csv.body.data.content).toContain('Figma sample');
+    expect(csv.body.data.content).toContain('FedEx Express');
+    const pdf = await get(base + '/orders/ORD-2838/export?format=pdf', superAdmin).expect(200);
+    expect(pdf.body.data.binaryAvailable).toBe(false);
+    expect(pdf.body.data.printModel.record.id).toBe('ORD-2838');
+  });
+  test('Commerce action previews require CSRF for browser cookies, reject mass assignment and never persist business changes', async () => {
+    const base = '/super-admin/products-store/stores/giant-supply';
+    const preview = (path: string, body: object) =>
+      post(base + '/sample-actions/' + path)
+        .auth(superAdmin.access, { type: 'bearer' })
+        .send(body);
+    const countRecords = () =>
+      admin.query<{ users: string; merchants: string; memberships: string }>(
+        'SELECT (SELECT count(*) FROM "User") AS users,(SELECT count(*) FROM "Merchant") AS merchants,(SELECT count(*) FROM "MerchantMembership") AS memberships',
+      );
+    const before = (await countRecords()).rows;
+    const emails = delivery.emails.length,
+      sms = delivery.messages.length;
+    const stock = {
+      current: 340,
+      reserved: 241,
+      reason: 'Private sample reason; never stored in audit data',
+    };
+    const result = await preview('inventory/WBH-001/adjust', stock).expect(200);
+    expect(result.body.data).toMatchObject({
+      status: 'VALIDATED_PREVIEW',
+      applied: false,
+      deliveryAttempted: false,
+      available: 99,
+      change: 95,
+    });
+    expect(JSON.stringify(result.body)).not.toContain('Private sample reason');
+    expect(
+      (await get(base + '/records/inventory/WBH-001', superAdmin).expect(200)).body.data.record
+        .stock,
+    ).toBe(245);
+    await preview('inventory/WBH-001/adjust', { ...stock, reserved: 341 }).expect(400);
+    await preview('inventory/WBH-001/adjust', { ...stock, variant: 'Blue' }).expect(409);
+    await preview('inventory/WBH-001/adjust', { ...stock, role: 'SUPER_ADMIN' }).expect(400);
+    await post(base + '/sample-actions/inventory/WBH-001/adjust')
+      .auth(superAdmin.access, { type: 'bearer' })
+      .set('Cookie', superAdmin.cookies)
+      .set('Origin', origin)
+      .send(stock)
+      .expect(403);
+    await post(base + '/sample-actions/inventory/WBH-001/adjust')
+      .auth(superAdmin.access, { type: 'bearer' })
+      .set('Cookie', superAdmin.cookies)
+      .set('Origin', origin)
+      .set('X-CSRF-Token', superAdmin.csrf)
+      .send(stock)
+      .expect(200);
+    const returned = await preview('returns/RTN-0341/review', { decision: 'Approved' }).expect(200);
+    expect(returned.body.data).toMatchObject({ applied: false, proposedStatus: 'Approved' });
+    expect(
+      (await get(base + '/records/returns/RTN-0341', superAdmin).expect(200)).body.data.record
+        .status,
+    ).toBe('Requested');
+    await preview('returns/RTN-0339/review', { decision: 'Approved' }).expect(409);
+    await preview('records/customers/CUS-10482/remove', { action: 'remove' }).expect(200);
+    expect(
+      (await get(base + '/records/customers/CUS-10482', superAdmin).expect(200)).body.data.record
+        .title,
+    ).toBe('Sarah Johnson');
+    await preview('records/inventory/WBH-001/remove', { action: 'remove' }).expect(400);
+    for (const path of ['notes', 'messages', 'internal-notes']) {
+      const note = await preview('customers/CUS-10482/' + path, {
+        text: 'Private sample message; do not persist',
+      }).expect(200);
+      expect(note.body.data.applied).toBe(false);
+      expect(JSON.stringify(note.body.data)).not.toContain('Private sample message');
+    }
+    await preview('customers/CUS-10482/messages', { text: '  ' }).expect(400);
+    await preview('customers/CUS-10482/messages', { text: 'x'.repeat(2001) }).expect(400);
+    await preview('customers/CUS-10483/messages', { text: 'Unsupported conversation' }).expect(409);
+    const segments = await preview('segments', {
+      segments: [
+        { id: 'local-1', name: 'VIP', rule: 'Spent over', value: '1000' },
+        { name: 'Shoes', rule: 'Purchased category', value: 'Shoes' },
+      ],
+    }).expect(200);
+    expect(segments.body.data.segments[1]).toMatchObject({ count: null, countAvailable: false });
+    expect((await get(base + '/segments', superAdmin).expect(200)).body.data.items).toEqual([]);
+    await preview('segments', {
+      segments: [
+        { name: 'VIP', rule: 'Spent over', value: '1' },
+        { name: 'vip', rule: 'Spent over', value: '1' },
+      ],
+    }).expect(400);
+    await preview('segments', {
+      segments: [{ name: 'Role', rule: 'Spent over', value: '1', role: 'SUPER_ADMIN' }],
+    }).expect(400);
+    expect((await countRecords()).rows).toEqual(before);
+    expect(delivery.emails.length).toBe(emails);
+    expect(delivery.messages.length).toBe(sms);
+    const audit = await admin.query<{ action: string; requestId: string | null }>(
+      'SELECT action,"requestId" FROM "AuditLog" WHERE "actorId"=$1 AND action LIKE $2',
+      [superAdmin.id, 'PLATFORM_COMMERCE_SAMPLE_%'],
+    );
+    expect(audit.rows.length).toBeGreaterThan(20);
+    expect(JSON.stringify(audit.rows)).not.toContain('Private sample');
+  });
+  test('Subscription APIs expose four fixed plans, supported filters and no real billing configuration', async () => {
+    const base = '/super-admin/subscriptions';
+    await get(base + '/overview', merchantA).expect(403);
+    const overview = await get(base + '/overview', superAdmin).expect(200);
+    expect(overview.body.data).toMatchObject({
+      billingAvailable: false,
+      planEditingAvailable: false,
+      featureConfigurationAvailable: false,
+    });
+    const list = await get(base + '/plans', superAdmin).expect(200);
+    expect(list.body.data.pagination.total).toBe(4);
+    const inactive = await get(base + '/plans?status=Inactive', superAdmin).expect(200);
+    expect(inactive.body.data.items[0].id).toBe('starter-legacy');
+    const detail = await get(base + '/plans/premium', superAdmin).expect(200);
+    expect(detail.body.data).toMatchObject({
+      plan: { cents: 29900, merchants: 94 },
+      totalReferenceFeatures: 17,
+      featureDefinitionsAvailable: false,
+    });
+    await get(base + '/plans/unknown', superAdmin).expect(404);
+    await get(base + '/plans?sort=unsafe', superAdmin).expect(400);
+    await get(base + '/plans?role=SUPER_ADMIN', superAdmin).expect(400);
+    const config = app.get(Configuration),
+      previous = config.values.COMMERCE_DATA_SOURCE;
+    try {
+      config.values.COMMERCE_DATA_SOURCE = 'unavailable';
+      expect((await get(base + '/overview', superAdmin).expect(503)).body.error.code).toBe(
+        'COMMERCE_SOURCE_UNAVAILABLE',
+      );
+    } finally {
+      config.values.COMMERCE_DATA_SOURCE = previous;
+    }
   });
   test('Payments sample lists, details, pagination and exports match the frontend references', async () => {
     const catalog = await get('/super-admin/payments/catalog', superAdmin).expect(200);

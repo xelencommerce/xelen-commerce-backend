@@ -1,3 +1,5 @@
+import { assertDate, sampleCsv } from '../../../common/utils/sample-query.js';
+export { assertDate, paginate, sampleCsv } from '../../../common/utils/sample-query.js';
 import { ApiError } from '../../../common/exceptions/api-error.js';
 import type { PaymentsQueryDto } from './dto/payments-query.dto.js';
 import {
@@ -14,14 +16,6 @@ export function sectionOf(value: string): PaymentSection {
       'The requested payment section was not found.',
     );
   return value as PaymentSection;
-}
-export function assertDate(value: string): void {
-  if (
-    !/^\d{4}-\d{2}-\d{2}$/.test(value) ||
-    !Number.isFinite(Date.parse(value)) ||
-    new Date(value).toISOString().slice(0, 10) !== value
-  )
-    throw new ApiError(400, 'INVALID_DATE_RANGE', 'Use valid UTC calendar dates.');
 }
 export function validateQuery(query: PaymentsQueryDto, risk = false): void {
   if (query.minimum !== undefined && query.maximum !== undefined && query.minimum > query.maximum)
@@ -146,22 +140,6 @@ export function riskRows(rows: readonly RiskFlag[], query: PaymentsQueryDto): Ri
     );
   }
   return result;
-}
-export function paginate<T>(rows: readonly T[], query: PaymentsQueryDto) {
-  const totalPages = Math.ceil(rows.length / query.pageSize);
-  return {
-    items: rows.slice((query.page - 1) * query.pageSize, query.page * query.pageSize),
-    pagination: { page: query.page, pageSize: query.pageSize, total: rows.length, totalPages },
-  };
-}
-export function sampleCsv(values: (string | number)[][]) {
-  const quote = (value: string | number) =>
-    '"' +
-    String(value)
-      .replace(/^[=+\-@\t\r]/, "'$&")
-      .replaceAll('"', '""') +
-    '"';
-  return '\uFEFF' + values.map((row) => row.map(quote).join(',')).join('\r\n');
 }
 export function recordsCsv(rows: readonly PaymentRow[]) {
   return sampleCsv([

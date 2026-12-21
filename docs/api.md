@@ -98,3 +98,7 @@ See [the administrator handover runbook](admin-handover.md) for the account-boun
 ## Payments frontend sample APIs
 
 The opt-in, nonproduction Super Admin Payments contracts are documented in [payments-api.md](payments-api.md). They cover the existing Ledger, Settlements, Pending, Refunds, Chargebacks, Failed, Risk Monitoring and all five Reporting screens (Daily, Weekly, Monthly, Settlement and Merchant Profitability). Frontend integration is not included. All sample reads require the existing fresh Super Admin/TOTP checks; actions validate stateless previews only. No financial data is seeded into Neon.
+
+## Products & Store and subscription frontend sample APIs
+
+The 21 protected, opt-in nonproduction endpoints are documented in [products-store-api.md](products-store-api.md). They support the approved catalogue, inventory, orders, returns, Customer Database/profile, segment and conversation screens, plus the Subscription Management overview. `COMMERCE_DATA_SOURCE=unavailable` is the default. All write-like operations validate stateless previews and return `applied=false`; no real inventory, customer, refund, message or billing operation is performed. Frontend integration is not included. Existing authentication, TOTP authorization, RLS, database schemas and production configuration remain unchanged.
